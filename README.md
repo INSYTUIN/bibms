@@ -1,58 +1,95 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# BIBMS
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+**Balutakay Integrated Barangay Management System**
 
-## About Laravel
+BIBMS is a web application for Barangay Balutakay that brings community records, barangay services, financial tracking, and resident communication into one workspace. It provides a staff dashboard for daily operations and a resident portal for requesting services and following barangay updates.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Purpose
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+The system helps the barangay maintain household and resident records, coordinate emergency responses, manage health services, track budgets, and share information with the community. Residents can submit requests online and return to the portal to read staff replies and check their status.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Users and access
 
-## Learning Laravel
+Access depends on the account's assigned role.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+| Role | Main responsibilities |
+| --- | --- |
+| Administrator | Manage staff and resident accounts, maintain community records, access all service modules, manage announcements, and add or remove activities. |
+| Emergency staff | Review emergency reports, record response actions, update incident statuses, and consult household and resident records. |
+| Health staff | Maintain health visit records, track follow-ups, review appointment requests, and confirm schedules. |
+| Finance staff | Manage budget allocations, record collections and expenses, and publish barangay project information. |
+| Resident | Submit and track personal emergency reports and appointment requests, read announcements, view activities, and browse published projects and local news. |
+| Pending account | Has restricted access until an administrator verifies the resident account or assigns the appropriate staff role. |
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Staff can access reports for their permitted modules and publish announcements under their own department. Administrators can manage announcements across departments.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+## Main features
 
-## Agentic Development
+### Household and resident records
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+Administrators can register households and create or update resident profiles. Records include household numbers, puroks, addresses, contact information, and personal details. Residents are linked to their households so authorized staff can find household members and search the resident register.
 
-```bash
-composer require laravel/boost --dev
+Dashboard figures summarize registered residents, households, puroks, and relevant service records.
 
-php artisan boost:install
-```
+### Emergency reporting and response
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Residents can submit an emergency report with a description, location, category, and contact number. Reports enter the emergency staff's incident register, where staff can assess priority, record actions, and move the incident through open, responding, and resolved statuses.
 
-## Contributing
+Residents can follow their own reports and read messages shared with them. Internal response notes remain separate from resident-visible replies. Incident histories retain response and status updates.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Online emergency reports require staff review and do not guarantee immediate dispatch.
 
-## Code of Conduct
+### Health records and appointments
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Authorized health staff can record consultations, vaccinations, maternal and child care, wellness visits, and other services. Visit records support follow-up dates, pending follow-ups, and completion tracking.
 
-## Security Vulnerabilities
+Residents can request a health center appointment by selecting a service, preferred date, and preferred period. Health staff review the request, confirm an available schedule, and send a reply through the portal. Residents can check their confirmed schedule or cancel an active request. An appointment request becomes a booking after staff confirmation.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+### Finance, budgets, and projects
 
-## License
+The finance module supports yearly budget allocations, a collection and expense ledger, receipt or voucher references, and change histories. Expense recording checks the remaining allocation to help prevent overspending. Incorrect ledger entries can be voided with a reason while retaining the original record.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Available allocation represents the allocated budget minus posted expenses. Collections are tracked separately.
+
+Finance staff and administrators can link a project to a budget and publish its description, location, status, and progress. Residents can see published project allocations, posted spending, and available allocations. Internal ledger notes and payer or payee details remain within the finance module.
+
+### Announcements and community activities
+
+Administrators and departmental staff can create announcements for staff only, residents only, or both audiences. Posts support drafts, publication, editing, removal, and up to three JPEG, PNG, or WebP images, with a limit of 2 MB per image.
+
+Staff can edit or remove posts they authored under their own department; administrators can manage all posts. Announcement images follow the same audience permissions as their posts.
+
+Administrators can also add or remove community activities with a category, date and time, venue, and optional details. Upcoming activities appear on staff and resident dashboards, while past activities remain available in a separate list. Schedules and displayed times use Asia/Manila.
+
+### Resident accounts and local news
+
+Residents can receive a barangay-issued account linked to an existing resident record or register online for administrator verification. Self-registered accounts remain pending until verified and linked to the resident register.
+
+The resident portal includes local news covering Davao del Sur and Mindanao. Headlines link to external coverage and include publisher names, publication dates, and matching thumbnails when available. Cached headlines and placeholder images support temporary source outages.
+
+### Reports and exports
+
+Authorized staff can generate date-filtered reports for household registrations, resident registrations, emergency incidents, health visits, and the finance ledger.
+
+Reports provide summary totals, paginated previews, printable summaries, and CSV downloads. Printable reports include up to 500 records; CSV exports include all matching records. Finance totals exclude voided entries, and health reports exclude private clinical notes.
+
+## Privacy and record handling
+
+Residents can access only their own service requests and information shared with their audience. Staff access is controlled by role, and announcement attachments are served through permission checks.
+
+Passwords are stored as hashes. Health visit notes and appointment reasons are encrypted in storage. Important service and financial changes retain histories to support review.
+
+## Technology
+
+- **Backend:** Laravel 13 and PHP 8.3+
+- **Database:** MySQL
+- **Interface:** Blade templates, Bootstrap, and custom CSS and JavaScript
+- **Asset build:** Vite
+- **Testing:** PHPUnit feature and unit tests
+
+The current local development environment uses Windows and Laragon.
+
+## Starting the application
+
+See [START_UP.md](START_UP.md) for the steps to start the application after restarting the computer and to open the temporary showcase link.
+
