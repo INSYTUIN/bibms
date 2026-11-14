@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\EmergencyIncident;
+use App\Models\Household;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class EmergencyIncidentController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:150'],
+            'status' => ['nullable', Rule::in(array_keys(EmergencyIncident::STATUS_LABELS))],
+            'priority' => ['nullable', Rule::in(array_keys(EmergencyIncident::PRIORITY_LABELS))],
+        ]);
+        $search = trim($filters['q'] ?? '');
+        $status = $filters['status'] ?? null;
+        $priority = $filters['priority'] ?? null;
+        $query = EmergencyIncident::query()->with('household');
+        if ($status !== null) {
+            $query->where('status', $status);
+        }
+        if ($priority !== null) {
+            $query->where('priority', $priority);
+        }
+        if ($search !== '') {
+            $query->where(function (Builder $query) use ($search): void {
+                $query->whereLike('title', '%'.$search.'%')
+                    ->orWhereLike('location', '%'.$search.'%')
+                    ->orWhereLike('description', '%'.$search.'%')
+                    ->orWhereHas('household', fn (Builder $household): Builder => $household->whereLike('household_no', '%'.$search.'%'));
+                if (preg_match('/^EM-(\d+)$/i', $search, $matches)) {
+                    $query->orWhereKey((int) $matches[1]);
+                }
+            });
+        }
+        $incidents = $query->orderByDesc('reported_at')->orderByDesc('id')->paginate(10)->withQueryString();
+        $statusCounts = EmergencyIncident::query()->select('status')->selectRaw('COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+
+        return view('emergency.index', compact('incidents', 'search', 'status', 'priority', 'statusCounts'));
+    }
+
+    public function create(): View
+    {
+        return view('emergency.create', [
+            'incident' => new EmergencyIncident(['reported_at' => now()]),
+            'households' => Household::query()->orderBy('household_no')->get(['id', 'household_no', 'purok']),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $this->validatedData($request);
+        $incident = DB::transaction(function () use ($request, $data): EmergencyIncident {
+            $incident = new EmergencyIncident($data);
+            $incident->recorded_by = $request->user()->id;
+            $incident->save();
+            $incident->updates()->create([
+                'event_type' => 'created', 'status' => 'open',
+                'previous_status' => null, 'user_id' => $request->user()->id,
+            ]);
+
+            return $incident;
+        });
+
+        return redirect()->route('emergency.show', $incident)->with('success', 'Incident recorded successfully.');
+    }
+
+    public function show(EmergencyIncident $incident): View
+    {
+        $incident->load(['household', 'recordedBy']);
+        $updates = $incident->updates()->with('user')->latest('id')->paginate(10);
+
+        return view('emergency.show', compact('incident', 'updates'));
+    }
+
+    public function edit(EmergencyIncident $incident): View
+    {
+        return view('emergency.edit', [
+            'incident' => $incident,
+            'households' => Household::query()->orderBy('household_no')->get(['id', 'household_no', 'purok']),
+        ]);
+    }
+
+    public function update(Request $request, EmergencyIncident $incident): RedirectResponse
+    {
+        $data = $this->validatedData($request);
+        DB::transaction(function () use ($request, $incident, $data): void {
+            $record = EmergencyIncident::query()->lockForUpdate()->findOrFail($incident->id);
+            $record->update($data);
+            $record->updates()->create([
+                'event_type' => 'details_updated', 'status' => $record->status,
+                'previous_status' => $record->status, 'user_id' => $request->user()->id,
+            ]);
+        }, 3);
+
+        return redirect()->route('emergency.show', $incident)->with('success', 'Incident details updated successfully.');
+    }
+
+    /** @return array<string, mixed> */
+    private function validatedData(Request $request): array
+    {
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:150'],
+            'category' => ['required', Rule::in(array_keys(EmergencyIncident::CATEGORY_LABELS))],
+            'priority' => ['required', Rule::in(array_keys(EmergencyIncident::PRIORITY_LABELS))],
+            'location' => ['required', 'string', 'max:255'],
+            'description' => ['required', 'string', 'max:5000'],
+            'reported_at' => ['required', 'date_format:Y-m-d\\TH:i'],
+            'household_id' => ['nullable', 'integer', 'exists:households,id'],
+            'contact_name' => ['nullable', 'string', 'max:100'],
+            'contact_phone' => ['nullable', 'string', 'max:30'],
+        ], [], ['household_id' => 'household', 'reported_at' => 'reported date and time']);
+
+        $reportedAt = Carbon::createFromFormat('!Y-m-d\\TH:i', $data['reported_at'], 'Asia/Manila')->utc();
+        if ($reportedAt->isFuture()) {
+            throw ValidationException::withMessages(['reported_at' => 'The reported date and time cannot be in the future.']);
+        }
+        $data['reported_at'] = $reportedAt;
+
+        return $data;
+    }
+}
