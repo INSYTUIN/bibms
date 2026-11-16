@@ -12,9 +12,10 @@
         <button class="dash-button dash-button-primary" type="submit">Search</button>
         @if ($search !== '' || $year)<a class="dash-button dash-button-secondary" href="{{ route('finance.budgets.index') }}">Clear filters</a>@endif
     </form>
+    <x-delete-selection type="budgets" />
     <section class="dash-panel dash-register-panel">
         <div class="dash-register-summary"><strong>{{ number_format($budgets->total()) }}</strong> {{ $budgets->total() === 1 ? 'allocation' : 'allocations' }} listed</div>
-        @include('finance._budget-table')
+        @include('finance._budget-table', ['deletable' => true])
         @if ($budgets->hasPages())<div class="dash-register-pagination">{{ $budgets->links('pagination::bootstrap-5') }}</div>@endif
     </section>
 @endsection

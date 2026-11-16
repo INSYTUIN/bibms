@@ -16,7 +16,7 @@
     @can('update', $announcement)
         <div class="dash-form-actions">
             <a class="dash-button dash-button-primary" href="{{ route('announcements.edit', $announcement) }}">Edit announcement</a>
-            <form action="{{ route('announcements.destroy', $announcement) }}" method="POST">@csrf @method('DELETE')<input type="hidden" name="version" value="{{ $announcement->version }}"><button class="dash-button dash-button-danger" type="submit">Remove announcement</button></form>
+            <x-delete-single type="announcements" :id="$announcement->id" label="announcement" />
         </div>
     @endcan
 @endsection

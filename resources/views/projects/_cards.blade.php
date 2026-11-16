@@ -10,6 +10,7 @@
                 <div><dt>Posted spending</dt><dd>{{ \App\Money::format((int)$project->budget->spent_cents) }}</dd></div>
             </dl>
             @if($staffView)
+                <x-delete-choice type="projects" class="mb-3" :id="$project->id" :label="$project->title" />
                 <p class="form-text">{{ $project->published_at ? 'Published to residents' : 'Draft · not visible to residents' }}</p>
                 <a class="dash-button dash-button-secondary" href="{{ route('projects.edit', $project) }}">Manage project</a>
             @else

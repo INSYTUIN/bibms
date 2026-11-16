@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\EmergencyIncident;
+use App\UserNotifications;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -54,11 +55,13 @@ class PortalEmergencyController extends Controller
         return redirect()->route('portal.emergencies.show', $incident)->with('success', 'Emergency report submitted. Track its status below.');
     }
 
-    public function show(Request $request, string $incident): View
+    public function show(Request $request, string $incident, UserNotifications $notifications): View
     {
         $incident = EmergencyIncident::query()->where('reporter_user_id', $request->user()->id)->findOrFail($incident);
         $updates = $incident->updates()->select(['id', 'status', 'resident_message', 'created_at'])
             ->whereIn('event_type', ['created', 'response'])->latest('id')->paginate(10);
+
+        $notifications->readReplies($request->user(), 'emergency_reply', $incident->id);
 
         return view('portal.emergencies.show', compact('incident', 'updates'));
     }

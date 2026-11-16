@@ -26,6 +26,6 @@ class AnnouncementPolicy
 
     public function delete(User $user, Announcement $announcement): bool
     {
-        return $announcement->manageableBy($user);
+        return $user->role === 'admin';
     }
 }

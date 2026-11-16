@@ -11,6 +11,7 @@
         <a class="dash-button dash-button-secondary" href="{{ route('emergency.edit', $incident) }}">Edit details</a>
     </section>
     @if (session('success'))<div class="alert alert-success" role="status">{{ session('success') }}</div>@endif
+    @include('messages._contact', ['messageSubject' => 'Emergency report '.$incident->reference])
     <div class="dash-insights-grid">
         <section class="dash-panel" aria-labelledby="incident-details-title">
             <div class="dash-panel-heading"><h2 id="incident-details-title">Incident details</h2><span class="dash-status dash-status-{{ $incident->status }}">{{ $incident::STATUS_LABELS[$incident->status] }}</span></div>
@@ -77,4 +78,5 @@
         {{ $updates->links('pagination::bootstrap-5') }}
     </section>
     <a class="dash-button dash-button-secondary mt-4" href="{{ route('emergency.index') }}">Back to incident register</a>
+    <div class="mt-4"><x-delete-single type="emergency" :id="$incident->id" label="incident" /></div>
 @endsection

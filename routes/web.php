@@ -5,6 +5,9 @@ use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AnnouncementImageController;
 use App\Http\Controllers\BarangayProjectController;
 use App\Http\Controllers\BudgetController;
+use App\Http\Controllers\ConversationController;
+use App\Http\Controllers\ConversationRequestController;
+use App\Http\Controllers\DataImportController;
 use App\Http\Controllers\EmergencyIncidentController;
 use App\Http\Controllers\EmergencyIncidentUpdateController;
 use App\Http\Controllers\FinanceController;
@@ -15,34 +18,93 @@ use App\Http\Controllers\HealthFollowUpController;
 use App\Http\Controllers\HealthRecordController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\HouseholdController;
+use App\Http\Controllers\MessageBroadcastController;
+use App\Http\Controllers\MessageController;
 use App\Http\Controllers\NewsThumbnailController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PortalAppointmentController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\PortalEmergencyController;
 use App\Http\Controllers\PortalNewsController;
 use App\Http\Controllers\PortalProjectController;
+use App\Http\Controllers\RecordDeletionController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ResidentAccessRequestController;
 use App\Http\Controllers\ResidentAccountController;
 use App\Http\Controllers\ResidentController;
 use App\Http\Controllers\ResidentRegistrationController;
+use App\Http\Controllers\StaffAccountAccessController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/home');
 
-Route::resource('announcements', AnnouncementController::class)->middleware(['auth', 'can:view-announcements', 'cache.headers:private;no_store']);
+Route::prefix('notifications')->name('notifications.')->middleware(['auth', 'auth.session', 'can:access-notifications', 'cache.headers:private;no_store'])->group(function (): void {
+    Route::get('/', [NotificationController::class, 'index'])->name('index');
+    Route::get('/feed', [NotificationController::class, 'feed'])->middleware('throttle:60,1,notification-feed')->name('feed');
+    Route::post('/read-all', [NotificationController::class, 'readAll'])->middleware('throttle:20,1,notification-read-all')->name('read-all');
+    Route::post('/{notification}/open', [NotificationController::class, 'open'])->whereUuid('notification')->name('open');
+    Route::post('/{notification}/read', [NotificationController::class, 'update'])->whereUuid('notification')->name('read');
+});
+
+Route::prefix('messages')->name('messages.')->middleware(['auth', 'auth.session', 'can:access-messages', 'cache.headers:private;no_store'])->group(function (): void {
+    Route::get('/', [ConversationController::class, 'index'])->name('index');
+    Route::get('/create', [ConversationController::class, 'create'])->name('create');
+    Route::post('/', [ConversationController::class, 'store'])->middleware('throttle:12,1,message-start')->name('store');
+    Route::get('/unread', [MessageController::class, 'unread'])->middleware('throttle:60,1,message-unread')->name('unread');
+    Route::get('/requests', [ConversationRequestController::class, 'index'])->name('requests.index');
+    Route::get('/requests/{conversation}', [ConversationRequestController::class, 'show'])->whereUuid('conversation')->name('requests.show');
+    Route::put('/requests/{conversation}', [ConversationRequestController::class, 'update'])->whereUuid('conversation')->middleware('throttle:20,1,message-review')->name('requests.update');
+    Route::get('/broadcasts/create', [MessageBroadcastController::class, 'create'])->middleware('can:manage-users')->name('broadcasts.create');
+    Route::post('/broadcasts', [MessageBroadcastController::class, 'store'])->middleware(['can:manage-users', 'throttle:3,1,message-broadcast'])->name('broadcasts.store');
+    Route::get('/broadcasts/{broadcast}', [MessageBroadcastController::class, 'show'])->whereUuid('broadcast')->name('broadcasts.show');
+    Route::post('/broadcasts/{broadcast}/reply', [MessageBroadcastController::class, 'reply'])->whereUuid('broadcast')->middleware('throttle:30,1,message-send')->name('broadcasts.reply');
+    Route::get('/{conversation}', [ConversationController::class, 'show'])->whereUuid('conversation')->name('show');
+    Route::get('/{conversation}/feed', [MessageController::class, 'index'])->whereUuid('conversation')->middleware('throttle:60,1,message-feed')->name('feed');
+    Route::post('/{conversation}/send', [MessageController::class, 'store'])->whereUuid('conversation')->middleware('throttle:30,1,message-send')->name('send');
+    Route::post('/{conversation}/read', [MessageController::class, 'update'])->whereUuid('conversation')->middleware('throttle:60,1,message-read')->name('read');
+});
+
+Route::prefix('record-deletions')->name('deletions.')->middleware(['auth', 'can:delete-records', 'cache.headers:private;no_store'])->group(function (): void {
+    Route::post('/{type}/review', [RecordDeletionController::class, 'review'])->middleware('throttle:20,1,deletion-review')->name('review');
+    Route::get('/{type}/review', [RecordDeletionController::class, 'show'])->name('show');
+    Route::delete('/{type}', [RecordDeletionController::class, 'destroy'])->middleware('throttle:6,1,record-delete')->name('destroy');
+});
+
+Route::prefix('imports')->name('imports.')->middleware(['auth', 'can:access-imports', 'cache.headers:private;no_store'])->group(function (): void {
+    Route::get('/', [DataImportController::class, 'index'])->name('index');
+    Route::get('/templates/{type}/{format}', [DataImportController::class, 'template'])->name('template');
+    Route::post('/', [DataImportController::class, 'store'])->middleware('throttle:6,1,data-imports')->name('store');
+    Route::get('/{import}', [DataImportController::class, 'show'])->name('show');
+    Route::post('/{import}/confirm', [DataImportController::class, 'confirm'])->middleware('throttle:20,1,data-import-confirm')->name('confirm');
+    Route::delete('/{import}', [DataImportController::class, 'destroy'])->name('destroy');
+});
+
+Route::delete('/announcements/{announcement}', [AnnouncementController::class, 'destroy'])->middleware(['auth', 'can:delete-records', 'throttle:6,1,record-delete'])->name('announcements.destroy');
+Route::resource('announcements', AnnouncementController::class)->except('destroy')->middleware(['auth', 'can:view-announcements', 'cache.headers:private;no_store']);
 Route::get('/announcements/{announcement}/images/{image}', [AnnouncementImageController::class, 'show'])
     ->middleware(['auth', 'can:view-announcements'])->name('announcements.images.show');
 
-Route::resource('activities', ActivityController::class)->only(['create', 'store', 'destroy'])
+Route::resource('activities', ActivityController::class)->only(['create', 'store'])
     ->middleware(['auth', 'can:manage-activities']);
-Route::resource('activities', ActivityController::class)->only(['index'])
+Route::delete('/activities/{activity}', [ActivityController::class, 'destroy'])
+    ->middleware(['auth', 'can:delete-records', 'throttle:6,1,record-delete'])->name('activities.destroy');
+Route::resource('activities', ActivityController::class)->only(['index', 'show'])
     ->middleware(['auth', 'can:view-activities']);
 
+Route::get('/staff-account-access/{action}/{user?}', [StaffAccountAccessController::class, 'show'])
+    ->where('action', 'create|edit')->whereNumber('user')
+    ->middleware(['auth', 'can:manage-users', 'cache.headers:private;no_store'])->name('users.confirm');
+Route::post('/staff-account-access/{action}/{user?}', [StaffAccountAccessController::class, 'store'])
+    ->where('action', 'create|edit')->whereNumber('user')
+    ->middleware(['auth', 'can:manage-users', 'cache.headers:private;no_store', 'throttle:6,1,staff-account-confirm'])->name('users.confirm.store');
+
 Route::resource('users', UserController::class)
-    ->only(['index', 'create', 'store', 'edit', 'update'])
-    ->middleware(['auth', 'can:manage-users']);
+    ->only(['index', 'create', 'edit'])
+    ->middleware(['auth', 'can:manage-users', 'cache.headers:private;no_store']);
+Route::resource('users', UserController::class)
+    ->only(['store', 'update'])
+    ->middleware(['auth', 'can:manage-users', 'throttle:6,1,staff-account-writes']);
 
 Route::resource('residents', ResidentController::class)
     ->only(['create', 'store', 'edit', 'update'])
@@ -81,8 +143,16 @@ Route::prefix('finance')->name('finance.')->middleware(['auth', 'can:access-fina
     Route::post('transactions/{transaction}/void', [FinanceTransactionVoidController::class, 'store'])->name('transactions.void');
 });
 Route::get('/households', [HouseholdController::class, 'index'])
-    ->middleware(['auth', 'can:view-households'])
+    ->middleware(['auth', 'can:view-households', 'cache.headers:private;no_store'])
     ->name('households.index');
+
+Route::get('/households/{household}', [HouseholdController::class, 'show'])
+    ->whereNumber('household')->middleware(['auth', 'can:view-households', 'cache.headers:private;no_store'])->name('households.show');
+
+Route::get('/households/{household}/edit', [HouseholdController::class, 'edit'])
+    ->middleware(['auth', 'can:manage-households', 'cache.headers:private;no_store'])->name('households.edit');
+Route::put('/households/{household}', [HouseholdController::class, 'update'])
+    ->middleware(['auth', 'can:manage-households'])->name('households.update');
 
 Route::get('/households/create', [HouseholdController::class, 'create'])
     ->middleware(['auth', 'can:manage-households'])

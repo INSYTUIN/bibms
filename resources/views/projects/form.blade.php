@@ -22,4 +22,5 @@
         <p class="form-text">Only the project description, progress, and budget totals are shared. Ledger entries, payer details, and internal notes stay within Finance.</p>
         <button class="dash-button dash-button-primary" type="submit">Save project</button>
     </form></section>
+    <div class="mt-4"><x-delete-single type="projects" :id="$project->id" label="project" /></div>
 @endsection

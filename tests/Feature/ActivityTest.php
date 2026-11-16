@@ -108,7 +108,7 @@ class ActivityTest extends TestCase
         $this->assertNull($activity->deleted_by);
         $this->assertNull($activity->deleted_at);
         $this->get(route('activities.index'))->assertOk()->assertSeeText(['Community assembly', 'Mar 2, 2020', '12:00 AM', 'Bring your questions.'])
-            ->assertSee('action="'.route('activities.destroy', $activity).'"', false);
+            ->assertSee('action="'.route('deletions.review', 'activities').'"', false);
         $this->get(route('home'))->assertOk()->assertSeeText(['Community assembly', 'Manage activities'])
             ->assertDontSeeText(['Sample activities', 'Community health consultation', 'Sample schedule for the dashboard design']);
     }
@@ -119,7 +119,7 @@ class ActivityTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin']);
         $this->actingAs($admin);
 
-        $this->delete(route('activities.destroy', $activity))->assertRedirectToRoute('activities.index')
+        $this->delete(route('activities.destroy', $activity), ['password' => 'password', 'confirm_delete' => 1])->assertRedirectToRoute('activities.index')
             ->assertSessionHas('success', 'Activity removed from the community schedule.');
 
         $this->assertSoftDeleted($activity);
@@ -256,7 +256,7 @@ class ActivityTest extends TestCase
         $this->actingAs($admin);
 
         $this->post(route('activities.store'), $this->activityData())->assertForbidden();
-        $this->delete(route('activities.destroy', $activity))->assertForbidden();
+        $this->delete(route('activities.destroy', $activity), ['password' => 'password', 'confirm_delete' => 1])->assertForbidden();
 
         $this->assertDatabaseCount('activities', 1);
         $this->assertNotSoftDeleted($activity);

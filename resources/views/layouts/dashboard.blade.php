@@ -22,7 +22,14 @@
     <title>@yield('title', 'Overview') · BIBMS</title>
     @vite(['resources/sass/app.scss', 'resources/js/app.js'])
     <link rel="stylesheet" href="{{ asset('css/bibms-dashboard.css') }}">
+    @can('access-notifications')
+        <link rel="stylesheet" href="{{ asset('css/bibms-notifications.css') }}">
+        <script src="{{ asset('js/bibms-notifications.js') }}" defer></script>
+    @endcan
     <script src="{{ asset('js/bibms-dashboard.js') }}" defer></script>
+    @can('access-messages')
+        <script src="{{ asset('js/bibms-messages.js') }}" defer></script>
+    @endcan
     <link rel="stylesheet" href="{{ asset('css/bibms-portal.css') }}">
     @stack('styles')
 </head>
@@ -55,6 +62,9 @@
                aria-current="{{ request()->routeIs('home', 'portal.index') ? 'page' : 'false' }}">
                 <x-bibms-icon name="overview" /><span>Overview</span>
             </a>
+            @can('access-messages')
+                <a class="dash-nav-item{{ request()->routeIs('messages.*') ? ' is-active' : '' }}" href="{{ route('messages.index') }}" aria-current="{{ request()->routeIs('messages.*') ? 'page' : 'false' }}"><x-bibms-icon name="mail" /><span>Messages</span><span class="badge rounded-pill bg-light text-dark ms-auto" data-message-unread="{{ route('messages.unread') }}" hidden></span></a>
+            @endcan
             @can('access-portal')
                 @foreach (['portal.emergencies.index' => ['shield', 'My emergency reports', 'portal.emergencies.*'], 'portal.appointments.index' => ['heart', 'Health appointments', 'portal.appointments.*'], 'portal.projects.index' => ['wallet', 'Barangay projects', 'portal.projects.*'], 'portal.account' => ['settings', 'My account', 'portal.account']] as $route => [$icon, $label, $pattern])
                     <a class="dash-nav-item{{ request()->routeIs($pattern) ? ' is-active' : '' }}" href="{{ route($route) }}" aria-current="{{ request()->routeIs($pattern) ? 'page' : 'false' }}"><x-bibms-icon :name="$icon" /><span>{{ $label }}</span></a>
@@ -102,6 +112,10 @@
                     </a>
                 @endcan
             @endcanany
+
+            @can('access-imports')
+                <a class="dash-nav-item{{ request()->routeIs('imports.*') ? ' is-active' : '' }}" href="{{ route('imports.index') }}" aria-current="{{ request()->routeIs('imports.*') ? 'page' : 'false' }}"><x-bibms-icon name="document" /><span>Quick data import</span></a>
+            @endcan
 
             @can('view-reports')
                 <a class="dash-nav-item{{ request()->routeIs('reports.*') ? ' is-active' : '' }}" href="{{ route('reports.index') }}"
@@ -163,6 +177,9 @@
                 </span>
             </div>
             <div class="dash-topbar-right">
+                @can('access-notifications')
+                    @include('notifications._bell')
+                @endcan
                 <span class="dash-date">
                     <x-bibms-icon name="calendar" />
                     <span data-manila-date>{{ now('Asia/Manila')->format('D, M j, Y') }}</span>
@@ -219,6 +236,10 @@
             <li>Use <strong>Households</strong> to view the register.</li>
             <li>Administrators can add households and their contact details.</li>
             <li>Use <strong>Residents</strong> to find profiles and household members. Administrators can register residents and update their details.</li>
+            @can('access-imports')
+                <li>Use <strong>Quick data import</strong> to download a template, upload a spreadsheet, and review records before registration.</li>
+            @endcan
+
             @can('view-reports')
                 <li>Use <strong>Reports</strong> to filter records by date, print summaries, and download CSV files for your permitted modules.</li>
             @endcan

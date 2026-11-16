@@ -26,7 +26,7 @@ class Announcement extends Model
 
     protected function casts(): array
     {
-        return ['published_at' => 'datetime', 'version' => 'integer'];
+        return ['published_at' => 'datetime', 'version' => 'integer', 'notification_version' => 'integer'];
     }
 
     public function author(): BelongsTo

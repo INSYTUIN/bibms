@@ -18,9 +18,10 @@
         <button class="dash-button dash-button-primary" type="submit">Search</button>
         <a class="dash-button dash-button-secondary" href="{{ route('finance.transactions.index') }}">Clear filters</a>
     </form>
+    <x-delete-selection type="finance" />
     <section class="dash-panel dash-register-panel">
         <div class="dash-register-summary"><strong>{{ number_format($entries->total()) }}</strong> {{ $entries->total() === 1 ? 'entry' : 'entries' }} listed</div>
-        @include('finance._entries')
+        @include('finance._entries', ['deletable' => true])
         @if ($entries->hasPages())<div class="dash-register-pagination">{{ $entries->links('pagination::bootstrap-5') }}</div>@endif
     </section>
 @endsection

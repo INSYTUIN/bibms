@@ -41,4 +41,5 @@
         </section>
     </div>
     <section class="dash-panel mt-4"><div class="dash-panel-heading"><h2>Entry history</h2></div>@include('finance._history')</section>
+    <div class="mt-4"><x-delete-single type="finance" :id="$transaction->id" label="ledger entry" /></div>
 @endsection

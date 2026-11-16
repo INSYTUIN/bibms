@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Messaging;
 use App\Models\HealthAppointment;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -26,12 +27,13 @@ class HealthAppointmentController extends Controller
         return view('appointments.index', compact('appointments', 'status'));
     }
 
-    public function show(HealthAppointment $appointment): View
+    public function show(HealthAppointment $appointment, Messaging $messaging): View
     {
-        $appointment->load(['resident.household']);
+        $appointment->load(['resident.household', 'user']);
         $updates = $appointment->updates()->latest('id')->paginate(10);
+        $messageRecipient = $messaging->canContact(auth()->user(), $appointment->user) ? $appointment->user : null;
 
-        return view('appointments.show', compact('appointment', 'updates'));
+        return view('appointments.show', compact('appointment', 'updates', 'messageRecipient'));
     }
 
     public function update(Request $request, HealthAppointment $appointment): RedirectResponse

@@ -13,6 +13,18 @@ class UserManagementTest extends TestCase
 {
     use LazilyRefreshDatabase;
 
+    /** @return array{url: string, token: string} */
+    private function authorizeAccount(User $admin, ?User $account = null): array
+    {
+        $response = $this->actingAs($admin)->post(route('users.confirm.store', [
+            'action' => $account ? 'edit' : 'create', 'user' => $account?->id,
+        ]), ['current_password' => 'password'])->assertRedirect();
+        $url = $response->headers->get('Location');
+        parse_str(parse_url($url, PHP_URL_QUERY), $query);
+
+        return ['url' => $url, 'token' => $query['access']];
+    }
+
     #[DataProvider('accountEndpoints')]
     public function test_staff_management_requires_login(string $method, string $action, array $parameters): void
     {
@@ -58,9 +70,10 @@ class UserManagementTest extends TestCase
 
     public function test_admins_can_open_the_account_form_with_pending_access_selected(): void
     {
-        $user = User::factory()->make(['role' => 'admin']);
+        $user = User::factory()->create(['role' => 'admin']);
 
-        $this->actingAs($user)->get(route('users.create'))
+        $access = $this->authorizeAccount($user);
+        $this->get($access['url'])
             ->assertOk()->assertSeeText('Create staff account')
             ->assertSee('value="pending" selected', false);
     }
@@ -69,9 +82,10 @@ class UserManagementTest extends TestCase
     {
         $admin = User::factory()->create(['role' => 'admin']);
 
+        $access = $this->authorizeAccount($admin, null);
         $this->actingAs($admin)->post(route('users.store'), [
             'name' => 'Health Staff', 'email' => 'health@example.com', 'role' => 'health',
-            'password' => 'staffpassword123', 'password_confirmation' => 'staffpassword123',
+            'password' => 'staffpassword123', 'password_confirmation' => 'staffpassword123', 'access_token' => $access['token'],
             'id' => 9999, 'email_verified_at' => '2020-01-01',
         ])->assertRedirectToRoute('users.index')
             ->assertSessionHas('success', 'Staff account created successfully.');
@@ -89,11 +103,12 @@ class UserManagementTest extends TestCase
     {
         $admin = User::factory()->create(['role' => 'admin']);
 
-        $this->actingAs($admin)->from(route('users.create'))->post(route('users.store'), [
+        $access = $this->authorizeAccount($admin, null);
+        $this->actingAs($admin)->from($access['url'])->post(route('users.store'), [
             'name' => 'Staff', 'email' => 'staff@example.com', 'role' => 'health',
-            'password' => 'password123', 'password_confirmation' => 'password123',
+            'password' => 'password123', 'password_confirmation' => 'password123', 'access_token' => $access['token'],
             $field => $value,
-        ])->assertRedirectToRoute('users.create')->assertSessionHasErrors($error);
+        ])->assertRedirect($access['url'])->assertSessionHasErrors($error);
 
         $this->assertDatabaseCount('users', 1);
     }
@@ -118,9 +133,10 @@ class UserManagementTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin']);
         User::factory()->create(['email' => 'existing@example.com']);
 
+        $access = $this->authorizeAccount($admin, null);
         $this->actingAs($admin)->post(route('users.store'), [
             'name' => 'Duplicate', 'email' => 'existing@example.com', 'role' => 'pending',
-            'password' => 'password123', 'password_confirmation' => 'password123',
+            'password' => 'password123', 'password_confirmation' => 'password123', 'access_token' => $access['token'],
         ])->assertSessionHasErrors(['email' => 'The email has already been taken.']);
 
         $this->assertDatabaseCount('users', 2);
@@ -131,7 +147,8 @@ class UserManagementTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin']);
         $staff = User::factory()->create(['role' => 'health']);
 
-        $this->actingAs($admin)->get(route('users.edit', $staff))
+        $access = $this->authorizeAccount($admin, $staff);
+        $this->get($access['url'])
             ->assertOk()->assertSee('value="'.$staff->email.'"', false)
             ->assertDontSee($staff->password, false);
     }
@@ -142,9 +159,10 @@ class UserManagementTest extends TestCase
         $staff = User::factory()->create(['role' => 'health']);
         $hash = $staff->password;
 
+        $access = $this->authorizeAccount($admin, $staff);
         $this->actingAs($admin)->put(route('users.update', $staff), [
             'name' => 'Emergency Staff', 'email' => $staff->email, 'role' => 'emergency',
-            'password' => '', 'password_confirmation' => '',
+            'password' => '', 'password_confirmation' => '', 'access_token' => $access['token'],
         ])->assertRedirectToRoute('users.index');
 
         $updated = $staff->fresh();
@@ -159,9 +177,10 @@ class UserManagementTest extends TestCase
         $staff = User::factory()->create(['role' => 'health']);
         $token = $staff->remember_token;
 
+        $access = $this->authorizeAccount($admin, $staff);
         $this->actingAs($admin)->put(route('users.update', $staff), [
             'name' => $staff->name, 'email' => $staff->email, 'role' => 'health',
-            'password' => 'updatedpassword123', 'password_confirmation' => 'updatedpassword123',
+            'password' => 'updatedpassword123', 'password_confirmation' => 'updatedpassword123', 'access_token' => $access['token'],
         ])->assertRedirectToRoute('users.index');
 
         $this->assertTrue(Hash::check('updatedpassword123', $staff->fresh()->password));
@@ -172,9 +191,10 @@ class UserManagementTest extends TestCase
     {
         $admin = User::factory()->create(['name' => 'Administrator', 'role' => 'admin']);
 
-        $this->actingAs($admin)->from(route('users.edit', $admin))->put(route('users.update', $admin), [
-            'name' => 'Changed', 'email' => $admin->email, 'role' => 'pending',
-        ])->assertRedirectToRoute('users.edit', $admin)
+        $access = $this->authorizeAccount($admin, $admin);
+        $this->actingAs($admin)->from($access['url'])->put(route('users.update', $admin), [
+            'name' => 'Changed', 'email' => $admin->email, 'role' => 'pending', 'access_token' => $access['token'],
+        ])->assertRedirect($access['url'])
             ->assertSessionHasErrors(['role' => 'You cannot change your own administrator role.']);
 
         $this->assertSame('admin', $admin->fresh()->role);
@@ -186,8 +206,9 @@ class UserManagementTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin']);
         $other = User::factory()->create(['role' => 'admin']);
 
+        $access = $this->authorizeAccount($admin, $other);
         $this->actingAs($admin)->put(route('users.update', $other), [
-            'name' => $other->name, 'email' => $other->email, 'role' => 'pending',
+            'name' => $other->name, 'email' => $other->email, 'role' => 'pending', 'access_token' => $access['token'],
         ])->assertRedirectToRoute('users.index');
 
         $this->assertSame('pending', $other->fresh()->role);
@@ -200,11 +221,12 @@ class UserManagementTest extends TestCase
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $staff = User::factory()->create(['role' => 'health']);
+        $access = $this->authorizeAccount($admin, $action === 'update' ? $staff : null);
         User::query()->whereKey($admin->id)->update(['role' => 'pending']);
 
         $this->actingAs($admin)->{$method}(route('users.'.$action, $staff), [
             'name' => 'Changed', 'email' => 'new@example.com', 'role' => 'admin',
-            'password' => 'password123', 'password_confirmation' => 'password123',
+            'password' => 'password123', 'password_confirmation' => 'password123', 'access_token' => $access['token'],
         ])->assertForbidden();
 
         $this->assertSame('health', $staff->fresh()->role);
@@ -232,10 +254,11 @@ class UserManagementTest extends TestCase
     {
         $admin = User::factory()->create(['role' => 'admin']);
 
-        $this->actingAs($admin)->followingRedirects()->from(route('users.create'))
+        $access = $this->authorizeAccount($admin, null);
+        $this->actingAs($admin)->followingRedirects()->from($access['url'])
             ->post(route('users.store'), [
                 'name' => 'Staff', 'email' => 'invalid', 'role' => 'health',
-                'password' => 'secretpassword123', 'password_confirmation' => 'secretpassword123',
+                'password' => 'secretpassword123', 'password_confirmation' => 'secretpassword123', 'access_token' => $access['token'],
             ])->assertOk()->assertSeeText('Please check the highlighted fields and try again.')
             ->assertDontSee('secretpassword123', false);
     }

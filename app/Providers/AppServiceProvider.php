@@ -2,7 +2,15 @@
 
 namespace App\Providers;
 
+use App\Messaging;
+use App\Models\Announcement;
+use App\Models\Conversation;
+use App\Models\EmergencyIncidentUpdate;
+use App\Models\HealthAppointmentUpdate;
+use App\Models\Message;
+use App\Models\MessageBroadcast;
 use App\Models\User;
+use App\UserNotifications;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -21,6 +29,35 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::define('access-notifications', fn (User $user): bool => $user->can('access-messages'));
+
+        Announcement::saved(function (Announcement $announcement): void {
+            app(UserNotifications::class)->announcement($announcement);
+        });
+        Conversation::saved(function (Conversation $conversation): void {
+            app(UserNotifications::class)->conversation($conversation);
+        });
+        Message::created(function (Message $message): void {
+            app(UserNotifications::class)->message($message);
+        });
+        EmergencyIncidentUpdate::created(function (EmergencyIncidentUpdate $update): void {
+            app(UserNotifications::class)->emergencyReply($update);
+        });
+        HealthAppointmentUpdate::created(function (HealthAppointmentUpdate $update): void {
+            app(UserNotifications::class)->healthReply($update);
+        });
+        MessageBroadcast::saved(function (MessageBroadcast $broadcast): void {
+            app(UserNotifications::class)->broadcast($broadcast);
+        });
+
+        Gate::define('access-messages', fn (User $user): bool => app(Messaging::class)->active($user));
+
+        Gate::define('delete-records', fn (User $user): bool => $user->role === 'admin');
+
+        Gate::define('access-imports', fn (User $user): bool => $user->canAny([
+            'manage-households', 'manage-residents', 'access-emergency', 'access-health', 'access-finance',
+        ]));
+
         Gate::define('view-announcements', fn (User $user): bool => $user->can('view-activities'));
 
         Gate::define('manage-activities', fn (User $user): bool => $user->role === 'admin');

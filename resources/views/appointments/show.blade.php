@@ -5,6 +5,7 @@
     <header class="dash-page-heading"><div><p class="dash-eyebrow">{{ $appointment->reference }}</p><h1>{{ $appointment->resident->full_name }}</h1><p class="dash-page-description">{{ $appointment->resident->household->household_no }} · {{ $appointment->resident->household->purok }}</p></div><a class="dash-button dash-button-secondary" href="{{ route('appointments.index') }}">All appointments</a></header>
     @if(session('success'))<div class="alert alert-success" role="status">{{ session('success') }}</div>@endif
     @if($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
+    @include('messages._contact', ['messageSubject' => 'Health appointment '.$appointment->reference])
     <div class="dash-insights-grid"><div>@include('appointments._details')</div>
         @if(count($appointment::TRANSITIONS[$appointment->status]) > 0)
             <section class="dash-panel align-self-start"><h2>Reply and update schedule</h2><p>Messages in this form are visible to the resident.</p>
@@ -18,4 +19,5 @@
             </section>
         @endif
     </div>
+    <div class="mt-4"><x-delete-single type="appointments" :id="$appointment->id" label="appointment" /></div>
 @endsection

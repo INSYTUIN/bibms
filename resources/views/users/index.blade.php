@@ -28,16 +28,19 @@
         <button class="dash-button dash-button-primary" type="submit">Search</button>
         @if ($search !== '' || $role)<a class="dash-button dash-button-secondary" href="{{ route('users.index') }}">Clear filters</a>@endif
     </form>
+    @if ($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
+    <x-delete-selection type="users" />
     <section class="dash-panel dash-register-panel" aria-label="Staff account list">
         <div class="dash-register-summary"><x-bibms-icon name="people" /><span><strong>{{ number_format($users->total()) }}</strong> {{ $users->total() === 1 ? 'account' : 'accounts' }} {{ $search !== '' || $role ? 'found' : 'listed' }}</span></div>
         @if ($users->isNotEmpty())
             <div class="table-responsive" role="region" aria-label="Staff accounts" tabindex="0">
                 <table class="table dash-register-table">
                     <caption class="visually-hidden">Staff names, email addresses, roles, and account editing links.</caption>
-                    <thead><tr><th scope="col">Staff member</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Account</th></tr></thead>
+                    <thead><tr>@can('delete-records')<th scope="col" data-delete-for="delete-users" hidden>Select</th>@endcan<th scope="col">Staff member</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Account</th></tr></thead>
                     <tbody>
                         @foreach ($users as $user)
                             <tr>
+                                @can('delete-records')<td data-delete-for="delete-users" hidden><x-delete-choice type="users" :id="$user->id" :label="$user->name" :disabled="$user->is(auth()->user())" /></td>@endcan
                                 <th scope="row">{{ $user->name }} @if ($user->is(auth()->user()))<span class="dash-soft-label">You</span>@endif</th>
                                 <td>{{ $user->email }}</td>
                                 <td>{{ $user::STAFF_ROLE_LABELS[$user->role] ?? 'Unknown role' }}</td>

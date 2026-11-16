@@ -193,9 +193,9 @@ class AnnouncementTest extends TestCase
         $author = User::factory()->create(['role' => 'emergency']);
         $post = Announcement::factory()->create(['author_id' => $author->id, 'department' => 'emergency', 'title' => 'REMOVED NOTICE']);
         $image = AnnouncementImage::factory()->create(['announcement_id' => $post->id]);
-        $this->actingAs($author);
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
 
-        $this->delete(route('announcements.destroy', $post), ['version' => 1])->assertRedirectToRoute('announcements.index');
+        $this->delete(route('announcements.destroy', $post), ['version' => 1, 'password' => 'password', 'confirm_delete' => 1])->assertRedirectToRoute('announcements.index');
 
         $this->assertSoftDeleted($post);
         $this->get(route('announcements.show', $post))->assertNotFound();
@@ -209,7 +209,7 @@ class AnnouncementTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => 'admin']));
 
         $this->put(route('announcements.update', $post), $this->postData() + ['version' => 1])->assertSessionHasErrors('version');
-        $this->delete(route('announcements.destroy', $post), ['version' => 1])->assertSessionHasErrors('version');
+        $this->delete(route('announcements.destroy', $post), ['version' => 1, 'password' => 'password', 'confirm_delete' => 1])->assertSessionHasErrors('version');
 
         $this->assertSame('Latest notice', $post->fresh()->title);
         $this->assertNotSoftDeleted($post);

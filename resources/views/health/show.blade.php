@@ -11,6 +11,7 @@
         <a class="dash-button dash-button-secondary" href="{{ route('health.edit', $record) }}">Edit visit</a>
     </section>
     @if (session('success'))<div class="alert alert-success" role="status">{{ session('success') }}</div>@endif
+    @include('messages._contact', ['messageSubject' => 'Health visit '.$record->reference])
     <div class="dash-insights-grid">
         <section class="dash-panel" aria-labelledby="visit-details-title">
             <div class="dash-panel-heading"><h2 id="visit-details-title">Visit details</h2></div>
@@ -90,4 +91,5 @@
         <a class="dash-button dash-button-secondary" href="{{ route('health.index', ['resident_id' => $record->resident_id]) }}">Resident health history</a>
         <a class="dash-button dash-button-secondary" href="{{ route('health.index') }}">All health records</a>
     </div>
+    <div class="mt-4"><x-delete-single type="health" :id="$record->id" label="health record" /></div>
 @endsection

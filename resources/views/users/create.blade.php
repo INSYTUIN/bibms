@@ -12,6 +12,7 @@
     </section>
     <form class="dash-panel dash-household-form" action="{{ route('users.store') }}" method="POST">
         @csrf
+        <input type="hidden" name="access_token" value="{{ $accessToken }}">
         @include('users._form')
         <div class="dash-form-actions">
             <button class="dash-button dash-button-primary" type="submit"><x-bibms-icon name="plus" /> Create account</button>

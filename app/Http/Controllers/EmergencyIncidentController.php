@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Messaging;
 use App\Models\EmergencyIncident;
 use App\Models\Household;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -75,12 +77,14 @@ class EmergencyIncidentController extends Controller
         return redirect()->route('emergency.show', $incident)->with('success', 'Incident recorded successfully.');
     }
 
-    public function show(EmergencyIncident $incident): View
+    public function show(EmergencyIncident $incident, Messaging $messaging): View
     {
         $incident->load(['household', 'recordedBy']);
         $updates = $incident->updates()->with('user')->latest('id')->paginate(10);
+        $messageRecipient = User::query()->find($incident->reporter_user_id);
+        $messageRecipient = $messageRecipient && $messaging->canContact(auth()->user(), $messageRecipient) ? $messageRecipient : null;
 
-        return view('emergency.show', compact('incident', 'updates'));
+        return view('emergency.show', compact('incident', 'updates', 'messageRecipient'));
     }
 
     public function edit(EmergencyIncident $incident): View

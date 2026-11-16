@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\HealthAppointment;
 use App\Models\HealthRecord;
 use App\Models\User;
+use App\UserNotifications;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -60,10 +61,12 @@ class PortalAppointmentController extends Controller
         return redirect()->route('portal.appointments.show', $appointment)->with('success', 'Appointment requested. Wait for the health center to confirm your schedule.');
     }
 
-    public function show(Request $request, string $appointment): View
+    public function show(Request $request, string $appointment, UserNotifications $notifications): View
     {
         $appointment = HealthAppointment::query()->whereBelongsTo($request->user())->findOrFail($appointment);
         $updates = $appointment->updates()->latest('id')->paginate(10);
+
+        $notifications->readReplies($request->user(), 'health_reply', $appointment->id);
 
         return view('portal.appointments.show', compact('appointment', 'updates'));
     }

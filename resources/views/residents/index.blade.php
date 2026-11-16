@@ -32,18 +32,20 @@
         @if ($search !== '' || $householdId)<a class="dash-button dash-button-secondary" href="{{ route('residents.index') }}">Clear filters</a>@endif
     </form>
 
+    <x-delete-selection type="residents" />
     <section class="dash-panel dash-register-panel" aria-label="Registered residents">
         <div class="dash-register-summary"><x-bibms-icon name="people" /><span><strong>{{ number_format($residents->total()) }}</strong> {{ $residents->total() === 1 ? 'resident' : 'residents' }} {{ $search !== '' || $householdId ? 'found' : 'registered' }}</span></div>
         @if ($residents->isNotEmpty())
             <div class="table-responsive" role="region" aria-label="Resident records" tabindex="0">
                 <table class="table dash-register-table">
                     <caption class="visually-hidden">Resident names, households, puroks, and contact numbers.</caption>
-                    <thead><tr><th scope="col">Resident</th><th scope="col">Household</th><th scope="col">Purok / Sitio</th><th scope="col">Contact number</th></tr></thead>
+                    <thead><tr>@can('delete-records')<th scope="col" data-delete-for="delete-residents" hidden>Select</th>@endcan<th scope="col">Resident</th><th scope="col">Household</th><th scope="col">Purok / Sitio</th><th scope="col">Contact number</th></tr></thead>
                     <tbody>
                         @foreach ($residents as $resident)
                             <tr>
+                                @can('delete-records')<td data-delete-for="delete-residents" hidden><x-delete-choice type="residents" :id="$resident->id" :label="$resident->full_name" /></td>@endcan
                                 <th scope="row"><a class="dash-record-link" href="{{ route('residents.show', $resident) }}">{{ $resident->full_name }}</a></th>
-                                <td><a class="dash-record-link" href="{{ route('residents.index', ['household_id' => $resident->household_id]) }}">{{ $resident->household->household_no }}</a></td>
+                                <td><a class="dash-record-link" href="{{ route('households.show', $resident->household_id) }}">{{ $resident->household->household_no }}</a></td>
                                 <td>{{ $resident->household->purok }}</td>
                                 <td>{{ $resident->contact_phone ?? 'Not provided' }}</td>
                             </tr>

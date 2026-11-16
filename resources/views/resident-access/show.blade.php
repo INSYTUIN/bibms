@@ -22,4 +22,5 @@
             </section>
         @endif
     </div>
+    <div class="mt-4"><x-delete-single type="access_requests" :id="$accessRequest->id" label="registration request" /></div>
 @endsection

@@ -174,8 +174,11 @@ class ResidentRegistrationTest extends TestCase
     public function test_staff_creation_cannot_assign_an_unlinked_resident_role(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $confirmation = $this->post(route('users.confirm.store', ['action' => 'create']), ['current_password' => 'password'])->assertRedirect();
+        parse_str(parse_url($confirmation->headers->get('Location'), PHP_URL_QUERY), $query);
 
         $this->post(route('users.store'), [
+            'access_token' => $query['access'],
             'name' => 'Unlinked resident', 'email' => 'resident@example.com', 'role' => 'resident',
             'password' => 'residentpassword', 'password_confirmation' => 'residentpassword',
         ])->assertSessionHasErrors('role');

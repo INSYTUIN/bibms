@@ -33,12 +33,12 @@
         <section class="dash-panel" aria-labelledby="resident-household-title">
             <div class="dash-panel-heading"><h2 id="resident-household-title">Household details</h2></div>
             <dl class="dash-profile-details">
-                <div><dt>Household number</dt><dd>{{ $resident->household->household_no }}</dd></div>
+                <div><dt>Household number</dt><dd><a class="dash-record-link" href="{{ route('households.show', $resident->household) }}">{{ $resident->household->household_no }}</a></dd></div>
                 <div><dt>Purok / Sitio</dt><dd>{{ $resident->household->purok }}</dd></div>
                 <div><dt>Address</dt><dd>{{ $resident->household->address }}</dd></div>
                 <div><dt>Household contact</dt><dd>{{ $resident->household->contact_phone ?? 'Not provided' }}</dd></div>
             </dl>
-            <a class="dash-panel-link" href="{{ route('residents.index', ['household_id' => $resident->household_id]) }}">View household members <x-bibms-icon name="arrow-right" /></a>
+            <a class="dash-panel-link" href="{{ route('households.show', $resident->household) }}">View household profile and members <x-bibms-icon name="arrow-right" /></a>
         </section>
     </div>
     @can('access-health')
@@ -50,8 +50,10 @@
     @can('manage-users')
         <section class="dash-panel mt-4"><div class="dash-panel-heading"><h2>Resident portal account</h2></div>
             <p>{{ $resident->account ? $resident->account->email.' · '.($resident->account->role === 'resident' ? 'Active' : 'Suspended') : 'This resident does not have a portal login yet.' }}</p>
+            @if ($resident->account)<x-delete-single type="users" :id="$resident->account->id" label="resident login account" />@endif
             <a class="dash-button dash-button-primary" href="{{ route('residents.account.edit', $resident) }}">{{ $resident->account ? 'Manage resident login' : 'Create resident login' }}</a>
         </section>
     @endcan
     <a class="dash-button dash-button-secondary mt-4" href="{{ route('residents.index') }}">Back to resident register</a>
+    <div class="mt-4"><x-delete-single type="residents" :id="$resident->id" label="resident" /></div>
 @endsection

@@ -13,6 +13,7 @@
             <a @class(['dash-button', 'dash-button-primary' => $period === $value, 'dash-button-secondary' => $period !== $value]) href="{{ route('activities.index', ['period' => $value]) }}" @if ($period === $value) aria-current="page" @endif>{{ $label }}</a>
         @endforeach
     </nav>
+    <x-delete-selection type="activities" />
     <section class="dash-panel">
         <ol class="dash-activity-register">
             @forelse ($activities as $activity)
@@ -23,12 +24,7 @@
                         <p><time datetime="{{ $activity->starts_at->toIso8601String() }}">{{ $activity->starts_at->timezone('Asia/Manila')->format('D, M j, Y · g:i A') }}</time> · {{ $activity->location }}</p>
                         @if ($activity->description)<p class="dash-record-prose">{{ $activity->description }}</p>@endif
                     </div>
-                    @can('manage-activities')
-                        <form method="POST" action="{{ route('activities.destroy', $activity) }}">
-                            @csrf @method('DELETE')
-                            <button class="dash-button dash-button-danger" type="submit" aria-label="Remove {{ $activity->title }}">Remove activity</button>
-                        </form>
-                    @endcan
+                    <x-delete-choice type="activities" :id="$activity->id" :label="$activity->title" />
                 </li>
             @empty
                 <li><p>{{ $period === 'past' ? 'No past activities found.' : 'No upcoming activities scheduled.' }}</p></li>

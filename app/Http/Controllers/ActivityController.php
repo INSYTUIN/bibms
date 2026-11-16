@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\DeleteRecords;
 use App\Models\Activity;
 use App\Models\User;
+use App\UserNotifications;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,6 +36,13 @@ class ActivityController extends Controller
         return view('activities.create');
     }
 
+    public function show(Request $request, Activity $activity, UserNotifications $notifications): View
+    {
+        $notifications->readSource($request->user(), 'activity', (string) $activity->id);
+
+        return view('activities.show', compact('activity'));
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
@@ -59,16 +68,10 @@ class ActivityController extends Controller
         return redirect()->route('activities.index')->with('success', 'Activity added to the community schedule.');
     }
 
-    public function destroy(Request $request, Activity $activity): RedirectResponse
+    public function destroy(Request $request, Activity $activity, DeleteRecords $deletion): RedirectResponse
     {
-        DB::transaction(function () use ($request, $activity): void {
-            $admin = User::query()->lockForUpdate()->findOrFail($request->user()->id);
-            abort_unless($admin->role === 'admin', 403);
-            $record = Activity::query()->lockForUpdate()->findOrFail($activity->id);
-            $record->deleted_by = $admin->id;
-            $record->save();
-            $record->delete();
-        }, 3);
+        $data = $request->validate(['password' => ['required', 'string', 'max:255'], 'confirm_delete' => ['accepted']]);
+        $deletion->delete('activities', [$activity->id], $request->user(), $data['password'], [$activity->id => $deletion->fingerprint($activity)]);
 
         return redirect()->route('activities.index')->with('success', 'Activity removed from the community schedule.');
     }

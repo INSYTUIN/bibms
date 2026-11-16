@@ -40,16 +40,18 @@
         <button class="dash-button dash-button-primary" type="submit">Search</button>
         @if ($search !== '' || $status || $priority)<a class="dash-button dash-button-secondary" href="{{ route('emergency.index') }}">Clear filters</a>@endif
     </form>
+    <x-delete-selection type="emergency" />
     <section class="dash-panel dash-register-panel" aria-label="Incident records">
         <div class="dash-register-summary"><x-bibms-icon name="shield" /><span><strong>{{ number_format($incidents->total()) }}</strong> {{ $incidents->total() === 1 ? 'incident' : 'incidents' }} listed</span></div>
         @if ($incidents->isNotEmpty())
             <div class="table-responsive" role="region" aria-label="Incident records" tabindex="0">
                 <table class="table dash-register-table">
                     <caption class="visually-hidden">Incident reference, title, location, priority, status, and reported time in Manila.</caption>
-                    <thead><tr><th scope="col">Incident</th><th scope="col">Location</th><th scope="col">Priority</th><th scope="col">Status</th><th scope="col">Reported (Manila)</th></tr></thead>
+                    <thead><tr>@can('delete-records')<th scope="col" data-delete-for="delete-emergency" hidden>Select</th>@endcan<th scope="col">Incident</th><th scope="col">Location</th><th scope="col">Priority</th><th scope="col">Status</th><th scope="col">Reported (Manila)</th></tr></thead>
                     <tbody>
                         @foreach ($incidents as $incident)
                             <tr>
+                                @can('delete-records')<td data-delete-for="delete-emergency" hidden><x-delete-choice type="emergency" :id="$incident->id" :label="$incident->reference" /></td>@endcan
                                 <th scope="row">
                                     <a class="dash-record-link" href="{{ route('emergency.show', $incident) }}">{{ $incident->reference }}</a>
                                     <span class="dash-record-subtitle">{{ $incident->title }}</span>

@@ -17,4 +17,5 @@
         @if ($entries->hasPages())<div class="dash-register-pagination">{{ $entries->links('pagination::bootstrap-5') }}</div>@endif
     </section>
     <section class="dash-panel mt-4"><div class="dash-panel-heading"><h2>Change history</h2></div>@include('finance._history'){{ $logs->links('pagination::bootstrap-5') }}</section>
+    <div class="mt-4"><x-delete-single type="budgets" :id="$budget->id" label="budget" /></div>
 @endsection

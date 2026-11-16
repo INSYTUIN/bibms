@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\DeleteRecords;
 use App\Models\Announcement;
 use App\Models\User;
+use App\UserNotifications;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -41,10 +43,11 @@ class AnnouncementController extends Controller
         return redirect()->route('announcements.show', $announcement)->with('success', 'Announcement saved.');
     }
 
-    public function show(Announcement $announcement): View
+    public function show(Announcement $announcement, UserNotifications $notifications): View
     {
         Gate::authorize('view', $announcement);
         $announcement->load(['author', 'images']);
+        $notifications->readSource(auth()->user(), 'announcement', (string) $announcement->id);
 
         return view('announcements.show', compact('announcement'));
     }
@@ -66,17 +69,16 @@ class AnnouncementController extends Controller
         return redirect()->route('announcements.show', $announcement)->with('success', 'Announcement updated.');
     }
 
-    public function destroy(Request $request, Announcement $announcement): RedirectResponse
+    public function destroy(Request $request, Announcement $announcement, DeleteRecords $deletion): RedirectResponse
     {
         Gate::authorize('delete', $announcement);
-        $data = $request->validate(['version' => ['required', 'integer', 'min:1']]);
-        DB::transaction(function () use ($request, $announcement, $data): void {
-            $actor = User::query()->lockForUpdate()->findOrFail($request->user()->id);
-            $record = Announcement::query()->lockForUpdate()->findOrFail($announcement->id);
-            Gate::forUser($actor)->authorize('delete', $record);
-            $this->checkVersion($record, $data);
-            $record->delete();
-        });
+        $data = $request->validate([
+            'version' => ['required', 'integer', 'min:1'],
+            'password' => ['required', 'string', 'max:255'],
+            'confirm_delete' => ['accepted'],
+        ]);
+        $this->checkVersion($announcement, $data);
+        $deletion->delete('announcements', [$announcement->id], $request->user(), $data['password'], [$announcement->id => $deletion->fingerprint($announcement)]);
 
         return redirect()->route('announcements.index')->with('success', 'Announcement removed.');
     }

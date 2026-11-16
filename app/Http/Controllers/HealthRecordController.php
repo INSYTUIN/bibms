@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Messaging;
 use App\Models\HealthRecord;
 use App\Models\Resident;
 use Illuminate\Database\Eloquent\Builder;
@@ -95,12 +96,14 @@ class HealthRecordController extends Controller
         return redirect()->route('health.show', $record)->with('success', 'Health visit recorded successfully.');
     }
 
-    public function show(HealthRecord $record): View
+    public function show(HealthRecord $record, Messaging $messaging): View
     {
-        $record->load(['resident.household', 'recordedBy', 'updatedBy']);
+        $record->load(['resident.household', 'resident.account', 'recordedBy', 'updatedBy']);
         $updates = $record->updates()->with('user')->latest('id')->paginate(10);
+        $messageRecipient = $record->resident->account;
+        $messageRecipient = $messageRecipient && $messaging->canContact(auth()->user(), $messageRecipient) ? $messageRecipient : null;
 
-        return view('health.show', compact('record', 'updates'));
+        return view('health.show', compact('record', 'updates', 'messageRecipient'));
     }
 
     public function edit(HealthRecord $record): View

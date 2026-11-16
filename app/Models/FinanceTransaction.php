@@ -11,12 +11,13 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable(['type', 'transaction_date', 'description', 'party_name', 'reference_no', 'notes'])]
 class FinanceTransaction extends Model
 {
     /** @use HasFactory<FinanceTransactionFactory> */
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     public const TYPE_LABELS = ['income' => 'Collection', 'expense' => 'Expense'];
 

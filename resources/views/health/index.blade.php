@@ -33,16 +33,18 @@
         <button class="dash-button dash-button-primary" type="submit">Search</button>
         @if ($search !== '' || $serviceType || $followUp || $selectedResident)<a class="dash-button dash-button-secondary" href="{{ route('health.index') }}">Clear filters</a>@endif
     </form>
+    <x-delete-selection type="health" />
     <section class="dash-panel dash-register-panel" aria-label="Health visit records">
         <div class="dash-register-summary"><x-bibms-icon name="heart" /><span><strong>{{ number_format($records->total()) }}</strong> {{ $records->total() === 1 ? 'visit' : 'visits' }} listed</span></div>
         @if ($records->isNotEmpty())
             <div class="table-responsive" role="region" aria-label="Health visit records" tabindex="0">
                 <table class="table dash-register-table">
                     <caption class="visually-hidden">Health record references, residents, services, visit dates, and follow-up status.</caption>
-                    <thead><tr><th scope="col">Record</th><th scope="col">Resident</th><th scope="col">Service</th><th scope="col">Visit date</th><th scope="col">Follow-up</th></tr></thead>
+                    <thead><tr>@can('delete-records')<th scope="col" data-delete-for="delete-health" hidden>Select</th>@endcan<th scope="col">Record</th><th scope="col">Resident</th><th scope="col">Service</th><th scope="col">Visit date</th><th scope="col">Follow-up</th></tr></thead>
                     <tbody>
                         @foreach ($records as $record)
                             <tr>
+                                @can('delete-records')<td data-delete-for="delete-health" hidden><x-delete-choice type="health" :id="$record->id" :label="$record->reference" /></td>@endcan
                                 <th scope="row"><a class="dash-record-link" href="{{ route('health.show', $record) }}">{{ $record->reference }}</a></th>
                                 <td><a class="dash-record-link" href="{{ route('residents.show', $record->resident) }}">{{ $record->resident->full_name }}</a></td>
                                 <td>{{ $record::SERVICE_LABELS[$record->service_type] }}</td>

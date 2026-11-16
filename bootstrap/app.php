@@ -15,7 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: ['127.0.0.1', '::1']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['visit_notes', 'follow_up_notes', 'appointment_reason']);
+        $exceptions->dontFlash(['visit_notes', 'follow_up_notes', 'appointment_reason', 'body', 'subject', 'request_reason', 'review_note']);
 
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
