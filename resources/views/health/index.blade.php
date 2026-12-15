@@ -30,8 +30,10 @@
                 @foreach (\App\Models\HealthRecord::FILTER_LABELS as $value => $label)<option value="{{ $value }}" @selected($followUp === $value)>{{ $label }}</option>@endforeach
             </select>
         </div>
+        <x-record-date-filters :$filters label="Visit date" />
+        <x-record-filter-select name="sort" label="Sort by" :options="$order->labels()" :selected="$filters['sort'] ?? null" />
         <button class="dash-button dash-button-primary" type="submit">Search</button>
-        @if ($search !== '' || $serviceType || $followUp || $selectedResident)<a class="dash-button dash-button-secondary" href="{{ route('health.index') }}">Clear filters</a>@endif
+        @if (array_filter($filters))<a class="dash-button dash-button-secondary" href="{{ route('health.index') }}">Clear filters</a>@endif
     </form>
     <x-delete-selection type="health" />
     <section class="dash-panel dash-register-panel" aria-label="Health visit records">

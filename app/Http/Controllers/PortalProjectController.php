@@ -3,15 +3,18 @@
 namespace App\Http\Controllers;
 
 use App\Models\BarangayProject;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class PortalProjectController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): RedirectResponse
     {
-        $projects = BarangayProject::published()->withPublicBudget()->latest('published_at')->orderByDesc('id')->paginate(12);
+        $page = $request->integer('page', 1);
+        $overview = route('portal.index', $page > 1 ? ['projects_page' => $page] : []);
 
-        return view('portal.projects.index', compact('projects'));
+        return redirect()->to($overview.'#barangay-projects');
     }
 
     public function show(string $project): View

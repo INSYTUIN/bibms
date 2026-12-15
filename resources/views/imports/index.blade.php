@@ -34,18 +34,18 @@
             <p class="small text-break">@foreach ($types[$selected]['columns'] as $column)<code>{{ $column }}</code>{{ $loop->last ? '' : ', ' }}@endforeach</p>
             @switch($selected)
                 @case('households')
-                    <p>Required: household_no, purok, address. contact_phone is optional. Household numbers must be unique.</p>
+                    <p>Enter the survey number in <code>household_no</code> (1–9999 or HH-0001). Each number is unique across Barangay Balutakay. In <code>purok</code>, use the name or ID of a <a class="dash-record-link" href="{{ route('puroks.index') }}">registered purok</a>. Enter <code>survey_date</code> as YYYY-MM-DD, up to today. Household contact numbers from older templates are ignored.</p>
                     @break
                 @case('residents')
-                    <p>Required: household_no, first_name, last_name. All other values are optional. Import households first and use their exact household numbers. This registers resident records; login accounts are managed in Resident accounts.</p>
+                    <p>Required: household_no, first_name, last_name. All other values are optional. Use a registered household ID such as HH-0001. Each resident gets an ID after confirmation. Issue portal registration IDs from resident profiles.</p>
                     <p>sex: {{ implode(', ', \App\Models\Resident::SEX_OPTIONS) }}. civil_status: {{ implode(', ', \App\Models\Resident::CIVIL_STATUS_OPTIONS) }}.</p>
                     @break
                 @case('emergency')
-                    <p>Required: title, category, priority, location, description, reported_at. Other values are optional. reported_at uses Manila time, for example <code>2026-01-31T14:30</code>. Imported incidents start as Open.</p>
+                    <p>Required: title, category, priority, location, description, reported_at. If linking a household, use its registered ID such as HH-0001. Other values are optional. reported_at uses Manila time, for example <code>2026-01-31T14:30</code>. Imported incidents start as Open.</p>
                     <p>category: {{ implode(', ', array_keys(\App\Models\EmergencyIncident::CATEGORY_LABELS)) }}. priority: {{ implode(', ', array_keys(\App\Models\EmergencyIncident::PRIORITY_LABELS)) }}.</p>
                     @break
                 @case('health')
-                    <p>Required: resident_id, service_type, visited_on, visit_notes. provider_name and follow_up_on are optional. Use the numeric ID from the resident's record URL (for example, /residents/12 means 12). A follow-up date must be on or after the visit date.</p>
+                    <p>Required: resident_id, service_type, visited_on, visit_notes. provider_name and follow_up_on are optional. Use the resident ID shown in the register, for example RES-000012. A follow-up date must be on or after the visit date.</p>
                     <p>service_type: {{ implode(', ', array_keys(\App\Models\HealthRecord::SERVICE_LABELS)) }}. Health notes and the temporary preview are encrypted in storage.</p>
                     @break
                 @case('budgets')

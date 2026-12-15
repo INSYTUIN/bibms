@@ -20,7 +20,7 @@ class SpreadsheetFile
     public const MAX_COLUMNS = 32;
 
     /** @return list<array{line: int, values: array<string, ?string>}> */
-    public function read(UploadedFile $file, array $headers): array
+    public function read(UploadedFile $file, array $headers, array $ignoredHeaders = []): array
     {
         try {
             $extension = mb_strtolower($file->getClientOriginalExtension());
@@ -30,7 +30,7 @@ class SpreadsheetFile
                 default => throw new InvalidArgumentException('Use an Excel .xlsx or UTF-8 .csv file. Older .xls files are not supported.'),
             };
 
-            return $this->mapRows($rows, $headers);
+            return $this->mapRows($rows, $headers, $ignoredHeaders);
         } catch (InvalidArgumentException $exception) {
             throw $exception;
         } catch (Throwable $exception) {
@@ -188,7 +188,7 @@ class SpreadsheetFile
         }
     }
 
-    private function mapRows(array $rows, array $expected): array
+    private function mapRows(array $rows, array $expected, array $ignoredHeaders): array
     {
         if ($rows === []) {
             throw new InvalidArgumentException('The file is empty.');
@@ -200,7 +200,7 @@ class SpreadsheetFile
         if (count(array_unique($headers)) !== count($headers) || in_array('', $headers, true)) {
             throw new InvalidArgumentException('Column headings must be present and unique. Use the supplied template.');
         }
-        if (array_diff($headers, $expected) !== [] || array_diff($expected, $headers) !== []) {
+        if (array_diff($headers, $expected, $ignoredHeaders) !== [] || array_diff($expected, $headers) !== []) {
             throw new InvalidArgumentException('The columns do not match this import type. Download its template and keep the headings unchanged.');
         }
         $mapped = [];
@@ -214,6 +214,9 @@ class SpreadsheetFile
             }
             $values = [];
             foreach ($row as $index => $value) {
+                if (in_array($headers[$index], $ignoredHeaders, true)) {
+                    continue;
+                }
                 $value = trim((string) $value);
                 if (! mb_check_encoding($value, 'UTF-8') || mb_strlen($value) > 10000 || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', $value)) {
                     throw new InvalidArgumentException('A cell has invalid text or exceeds 10,000 characters. Use UTF-8 text and shorter values.');

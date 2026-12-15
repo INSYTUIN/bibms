@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Budget;
 use App\Money;
+use App\RecordOrder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,15 +19,24 @@ class BudgetController extends Controller
 {
     public function index(Request $request): View
     {
-        $filters = $request->validate(['year' => ['nullable', 'integer', 'between:1900,9999'], 'q' => ['nullable', 'string', 'max:150']]);
+        $order = new RecordOrder([
+            'year' => ['Newest fiscal year', ['fiscal_year' => 'desc', 'name' => 'asc', 'id' => 'asc']],
+            'name' => ['Budget name A–Z', ['name' => 'asc', 'fiscal_year' => 'desc', 'id' => 'asc']],
+            'highest_allocation' => ['Highest allocation', ['allocated_cents' => 'desc', 'id' => 'asc']],
+            'highest_spending' => ['Highest posted spending', ['spent_cents' => 'desc', 'id' => 'asc']],
+        ]);
+        $filters = $request->validate([
+            'year' => ['nullable', 'integer', 'between:1900,9999'], 'q' => ['nullable', 'string', 'max:150'],
+            'sort' => ['nullable', $order->rule()],
+        ]);
         $year = $filters['year'] ?? null;
         $search = trim($filters['q'] ?? '');
-        $budgets = Budget::query()->withExpenseTotals()
+        $query = Budget::query()->withExpenseTotals()
             ->when($year !== null, fn (Builder $query): Builder => $query->where('fiscal_year', $year))
-            ->when($search !== '', fn (Builder $query): Builder => $query->whereLike('name', '%'.$search.'%'))
-            ->orderByDesc('fiscal_year')->orderBy('name')->paginate(10)->withQueryString();
+            ->when($search !== '', fn (Builder $query): Builder => $query->whereLike('name', '%'.$search.'%'));
+        $budgets = $order->apply($query, $filters['sort'] ?? null)->paginate(10)->withQueryString();
 
-        return view('finance.budgets.index', compact('budgets', 'year', 'search'));
+        return view('finance.budgets.index', compact('budgets', 'year', 'search', 'order', 'filters'));
     }
 
     public function create(): View

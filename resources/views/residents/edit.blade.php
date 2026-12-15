@@ -4,7 +4,7 @@
 @section('content')
     <section class="dash-page-heading" aria-labelledby="resident-edit-title">
         <div>
-            <p class="dash-eyebrow">Community records</p>
+            <p class="dash-eyebrow">Resident ID · {{ $resident->reference }}</p>
             <h1 id="resident-edit-title">Edit resident<span>.</span></h1>
             <p class="dash-page-description">{{ $resident->full_name }}</p>
         </div>

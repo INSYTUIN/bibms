@@ -14,15 +14,19 @@ class LocalNewsTest extends TestCase
 {
     use LazilyRefreshDatabase;
 
-    public function test_portal_places_news_above_services_without_waiting_for_an_external_request(): void
+    public function test_portal_places_collapsible_news_at_the_bottom_without_waiting_for_external_requests(): void
     {
         Http::preventStrayRequests();
         $this->actingAs(User::factory()->resident()->create());
 
-        $response = $this->get(route('portal.index'))->assertOk()->assertSeeText('Local news')
+        $this->get(route('portal.index'))->assertOk()
+            ->assertSeeInOrder([
+                'id="resident-service-shortcuts"', 'id="announcements-title"', 'id="agenda-title"',
+                'id="barangay-projects"', 'id="local-news-title"',
+            ], false)
+            ->assertSee('data-news-disclosure open', false)
+            ->assertSeeText(['Local news', 'Show news', 'Hide news'])
             ->assertSee('data-local-news="'.route('portal.news').'"', false);
-
-        $this->assertLessThan(strpos($response->getContent(), 'portal-services'), strpos($response->getContent(), 'local-news-title'));
         Http::assertNothingSent();
     }
 

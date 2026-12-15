@@ -1,4 +1,34 @@
 .portal-services { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 20px; }
+.evacuation-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 20px; }
+.evacuation-map { height: clamp(270px, 48vw, 430px); border: 1px solid var(--dash-border); border-radius: 10px; background: #edf2ec; isolation: isolate; }
+.evacuation-camera { display: block; width: min(100%, 500px); max-height: 400px; border-radius: 9px; background: #173d35; }
+.evacuation-camera[hidden], .evacuation-scan-controls[hidden] { display: none !important; }
+.evacuation-scan-controls input:focus-visible + label { outline: 2px solid var(--dash-green); outline-offset: 3px; }
+.evacuation-chart { display: grid; gap: 10px; }
+.evacuation-chart-row { display: grid; grid-template-columns: 4.5rem repeat(2, minmax(0, 1fr)); align-items: center; gap: 12px; font-size: .85rem; }
+.evacuation-chart-bar { display: flex; align-items: center; gap: 7px; font-variant-numeric: tabular-nums; }
+.evacuation-chart-bar progress { flex: 1; width: 0; height: 9px; accent-color: #246c54; }
+.evacuation-chart-bar.departures progress { accent-color: #396e9b; }
+.evacuation-chart-key { display: flex; flex-wrap: wrap; gap: 14px; margin: 6px 0 0; color: var(--dash-muted); font-size: .8rem; }
+.evacuation-chart-key span::before { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 3px; background: #246c54; content: ''; }
+.evacuation-chart-key span:last-child::before { background: #396e9b; }
+.portal-geohazards h2 { font-size: 1.12rem; font-weight: 700; }
+.portal-geohazards .dash-panel-heading { margin-bottom: 12px; }
+.portal-geohazards .dash-panel-heading p, .portal-geohazard-card p { color: #64736c; font-size: .85rem; line-height: 1.7; }
+.portal-geohazard-source, .portal-geohazard-note { color: #64736c; font-size: .78rem; line-height: 1.8; }
+.portal-geohazard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); align-items: start; gap: 20px; margin-top: 20px; }
+.portal-geohazard-card { min-width: 0; padding: 22px; border: 1px solid #dfe7dc; border-radius: 12px; background: #f8faf7; }
+.portal-geohazard-heading { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.portal-geohazard-heading .portal-service-icon { flex-shrink: 0; margin-bottom: 0; }
+.portal-geohazard-heading h3 { margin-bottom: 4px; color: #173d35; font-size: 1.05rem; font-weight: 700; }
+.portal-geohazard-heading p { margin-bottom: 0; font-size: .75rem; }
+.portal-geohazard-preview { margin-top: 16px; }
+.portal-geohazard-preview summary { min-height: 44px; padding: 10px 0; color: #246c54; cursor: pointer; font-size: .85rem; font-weight: 600; }
+.portal-geohazard-preview summary:focus-visible { outline: 2px solid #246c54; outline-offset: 4px; border-radius: 4px; }
+.portal-geohazard-preview img { display: block; width: 100%; height: auto; border: 1px solid #dfe7dc; border-radius: 6px; }
+.portal-geohazard-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 18px; }
+.portal-geohazard-actions > a { font-size: .8rem; }
+.portal-geohazard-note { margin: 20px 0 0; padding-top: 16px; border-top: 1px solid #e1e9e2; }
 .portal-service { display: flex; flex-direction: column; align-items: flex-start; color: #173d35; text-decoration: none; transition: box-shadow .2s; }
 .portal-service:hover, .portal-service:focus-visible { color: #173d35; box-shadow: 0 7px 25px #173d3518; }
 .portal-service-icon { display: grid; place-items: center; width: 46px; height: 46px; margin-bottom: 20px; border-radius: 13px; color: #246c54; background: #edf5ef; }
@@ -16,13 +46,25 @@
 .portal-project progress, .portal-progress { display: block; width: 100%; height: 9px; margin: 12px 0 22px; border: 0; border-radius: 8px; accent-color: #246c54; }
 .portal-project progress::-webkit-progress-bar, .portal-progress::-webkit-progress-bar { background: #edf2ec; border-radius: 8px; }
 .portal-project progress::-webkit-progress-value, .portal-progress::-webkit-progress-value { background: #246c54; border-radius: 8px; }
+.portal-project-proof { display: block; width: 100%; max-height: 280px; margin: 0 0 18px; border: 1px solid #e1e7dd; border-radius: 12px; object-fit: cover; }
+.portal-project-proof-detail { max-height: 560px; object-fit: contain; background: #f7f9f6; }
+.project-proof-current img { display: block; width: min(100%, 560px); max-height: 360px; border: 1px solid #e1e7dd; border-radius: 12px; object-fit: contain; background: #f7f9f6; }
 .portal-reply { margin-top: 20px; padding: 16px; background: #eef6ef; border-left: 3px solid #246c54; border-radius: 5px; }
 .portal-news { margin-bottom: 24px; }
-.portal-news .dash-panel-heading { align-items: flex-start; flex-wrap: wrap; }
-.portal-news h2 { margin-bottom: 4px; font-size: 1.12rem; font-weight: 700; }
-.portal-news .dash-panel-heading > a { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; }
-.portal-news .dash-panel-heading > a svg { width: 15px; height: 15px; }
+.portal-disclosure-toggle { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; list-style: none; cursor: pointer; }
+.portal-disclosure-toggle::-webkit-details-marker { display: none; }
+.portal-disclosure-toggle:focus-visible { outline: 2px solid var(--dash-green); outline-offset: 7px; border-radius: 4px; }
+.portal-disclosure-toggle strong { display: block; font-size: 1.12rem; }
+.portal-disclosure-subtitle { display: block; margin-top: 4px; color: var(--dash-muted); font-size: .8rem; }
+.portal-disclosure-toggle-label { display: inline-flex; align-items: center; gap: 8px; color: var(--dash-green); font-size: .82rem; font-weight: 600; }
+.portal-disclosure-toggle-label svg, .portal-news-more svg { width: 16px; height: 16px; }
+.portal-disclosure[open] .portal-disclosure-show, .portal-disclosure:not([open]) .portal-disclosure-hide { display: none; }
+.portal-disclosure[open] .portal-disclosure-toggle-label svg { transform: rotate(180deg); }
+.portal-disclosure-content { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--dash-border); }
+.portal-news-more { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; }
 .portal-news-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin: 20px 0 0; padding: 0; list-style: none; }
+.portal-news-grid:focus-visible { outline: 2px solid #246c54; outline-offset: 4px; border-radius: 9px; }
+.portal-news-scroll-hint { display: none; }
 .portal-news-grid li { min-width: 0; padding-left: 16px; border-left: 2px solid #e2eadf; }
 .portal-news-source { display: block; margin-bottom: 7px; color: #64736c; font-size: .7rem; }
 .portal-news-grid a { display: block; color: #173d35; font-size: .88rem; font-weight: 650; line-height: 1.6; text-decoration: none; overflow-wrap: anywhere; }
@@ -30,15 +72,17 @@
 .portal-news-grid a svg { width: 13px; height: 13px; margin-left: 3px; }
 .portal-news-grid time { display: block; margin-top: 9px; color: #64736c; font-size: .7rem; }
 .portal-news-note { margin: 16px 0 0; color: #64736c; font-size: .74rem; line-height: 1.6; }
-@media (max-width: 700px) { .portal-news-grid { grid-template-columns: 1fr; gap: 18px; } }
 .portal-news-thumbnail { aspect-ratio: 16 / 9; margin-bottom: 12px; overflow: hidden; border-radius: 9px; background: #e7efe3; }
 .portal-news-thumbnail img { display: block; width: 100%; height: 100%; object-fit: cover; }
 @media (max-width: 700px) {
-    .portal-news-grid li { display: grid; grid-template-columns: 88px minmax(0, 1fr); column-gap: 12px; align-content: start; }
-    .portal-news-thumbnail { grid-column: 1; grid-row: 1 / span 3; aspect-ratio: 4 / 3; margin-bottom: 0; }
-    .portal-news-grid .portal-news-source, .portal-news-grid a, .portal-news-grid time { grid-column: 2; }
-    .portal-news-grid .portal-news-source { margin-bottom: 4px; }
-    .portal-news-grid time { margin-top: 5px; }
+    .portal-news-scroll-hint { display: block; margin: 14px 0 0; color: #64736c; font-size: .74rem; }
+    .portal-news-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 85%; gap: 14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: #91ac98 #edf2ec; margin-top: 14px; padding: 2px 2px 14px; }
+    .portal-news-grid li { display: flex; flex-direction: column; padding: 0; border: 1px solid #e1e9e2; border-radius: 10px; overflow: hidden; background: #fff; scroll-snap-align: start; }
+    .portal-news-grid .portal-news-thumbnail { flex-shrink: 0; margin: 0 0 12px; border-radius: 0; }
+    .portal-news-grid .portal-news-source, .portal-news-grid li > a, .portal-news-grid time { margin-left: 14px; margin-right: 14px; }
+    .portal-news-grid .portal-news-source { margin-bottom: 6px; }
+    .portal-news-grid li > a { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.6; }
+    .portal-news-grid time { margin-top: auto; padding-top: 12px; padding-bottom: 14px; }
 }
 .announcement-grid, .announcement-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 20px; }
 .announcement-card { min-width: 0; overflow-wrap: anywhere; }
@@ -57,3 +101,65 @@
 .announcement-preview-item > span { display: grid; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
 .announcement-preview-item small { color: #64736c; font-size: .72rem; }
 .announcement-preview-item:hover strong { text-decoration: underline; }
+
+.activity-participation {
+    display: grid;
+    justify-items: start;
+    gap: 8px;
+    width: min(100%, 25rem);
+    margin-top: 16px;
+}
+.dash-agenda-list .dash-agenda-content { flex: 1; }
+.activity-participation-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: #486358; font-size: .85rem; }
+.activity-participation-stats strong { color: #234939; }
+.activity-progress {
+    display: block;
+    width: 100%;
+    height: .65rem;
+    margin-bottom: 4px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 1rem;
+    color: #26684f;
+    background: #e9efea;
+    accent-color: #26684f;
+}
+.activity-progress::-webkit-progress-bar { background: #e9efea; }
+.activity-progress::-webkit-progress-value { border-radius: 1rem; background: linear-gradient(90deg, #26684f, #52845c); }
+.activity-progress::-moz-progress-bar { border-radius: 1rem; background: linear-gradient(90deg, #26684f, #52845c); }
+.activity-joined { display: inline-block; padding: 3px 9px; border-radius: 1rem; background: #edf4ed; color: #27563b; font-size: .8rem; font-weight: 600; }
+.activity-headcount-form { align-items: flex-end; }
+.activity-join-dialog { text-align: center; }
+.activity-join-celebration { position: relative; display: grid; place-items: center; width: 10rem; height: 5rem; margin: 0 auto 8px; }
+.activity-join-celebration .dash-guide-mark { width: 3.6rem; height: 3.6rem; margin: 0; border-radius: 50%; }
+.activity-join-particle {
+    --activity-particle-color: #588663;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 6px;
+    height: 10px;
+    border-radius: 2px;
+    opacity: 0;
+    background: var(--activity-particle-color);
+}
+.activity-join-particle:nth-child(1) { --activity-x: -4.1rem; --activity-y: -1.5rem; --activity-rotation: -42deg; }
+.activity-join-particle:nth-child(2) { --activity-x: -3.4rem; --activity-y: 1.4rem; --activity-rotation: 25deg; --activity-particle-color: #c38a43; }
+.activity-join-particle:nth-child(3) { --activity-x: -1.7rem; --activity-y: -2.3rem; --activity-rotation: -16deg; --activity-particle-color: #bba354; }
+.activity-join-particle:nth-child(4) { --activity-x: 1.8rem; --activity-y: -2.3rem; --activity-rotation: 32deg; }
+.activity-join-particle:nth-child(5) { --activity-x: 4rem; --activity-y: -.9rem; --activity-rotation: 47deg; --activity-particle-color: #c38a43; }
+.activity-join-particle:nth-child(6) { --activity-x: 3.6rem; --activity-y: 1.4rem; --activity-rotation: -32deg; --activity-particle-color: #799f7e; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .activity-join-dialog[open] { animation: activity-dialog-enter .25s ease-out both; }
+    .activity-join-dialog[open] .activity-join-particle { animation: activity-particle-pop .75s .08s ease-out both; }
+}
+@keyframes activity-dialog-enter {
+    from { opacity: 0; transform: translateY(8px) scale(.97); }
+    to { opacity: 1; transform: none; }
+}
+@keyframes activity-particle-pop {
+    from { opacity: 0; transform: translate(-50%, -50%) scale(.2); }
+    55% { opacity: 1; }
+    to { opacity: 0; transform: translate(var(--activity-x), var(--activity-y)) rotate(var(--activity-rotation)); }
+}

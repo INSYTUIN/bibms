@@ -3,7 +3,7 @@
 @section('breadcrumb', 'Households / Profile')
 @section('content')
     <header class="dash-page-heading">
-        <div><p class="dash-eyebrow">Household profile</p><h1>{{ $household->household_no }}<span>.</span></h1><p class="dash-page-description">{{ $household->purok }} · Barangay Balutakay</p></div>
+        <div><p class="dash-eyebrow">Household profile</p><h1>{{ $household->number_label }}<span>.</span></h1><p class="dash-page-description"><a class="dash-record-link" href="{{ route('puroks.show', $household->purok) }}">{{ $household->purok->name }} · {{ $household->purok->reference }}</a> · Barangay Balutakay</p></div>
         <div class="d-flex flex-wrap gap-2">
             @can('manage-households')<a class="dash-button dash-button-primary" href="{{ route('households.edit', $household) }}">Edit household</a>@endcan
             <a class="dash-button dash-button-secondary" href="{{ route('households.index') }}">Household register</a>
@@ -18,19 +18,46 @@
     </section>
     <div class="dash-insights-grid">
         <section class="dash-panel" aria-labelledby="household-details-title">
-            <div class="dash-panel-heading"><h2 id="household-details-title">Location and contact</h2></div>
+            <div class="dash-panel-heading"><h2 id="household-details-title">Household details</h2></div>
             <dl class="dash-profile-details">
-                <div><dt>Household number</dt><dd>{{ $household->household_no }}</dd></div>
-                <div><dt>Purok / Sitio</dt><dd>{{ $household->purok }}</dd></div>
-                <div><dt>Address</dt><dd>{{ $household->address }}</dd></div>
-                <div><dt>Contact number</dt><dd>{{ $household->contact_phone ?? 'Not provided' }}</dd></div>
+                <div><dt>Household number</dt><dd>{{ $household->number_label }}</dd></div>
+                <div><dt>Purok</dt><dd><a class="dash-record-link" href="{{ route('puroks.show', $household->purok) }}">{{ $household->purok->name }} · {{ $household->purok->reference }}</a></dd></div>
+                <div><dt>Date of survey</dt><dd>{{ $household->survey_date?->format('M j, Y') ?? 'Not recorded' }}</dd></div>
+                <div>
+                    <dt>Househead</dt>
+                    <dd>
+                        @if ($household->househead)
+                            <a class="dash-record-link" href="{{ route('residents.show', $household->househead) }}">{{ $household->househead->full_name }}</a>
+                        @else
+                            Unassigned
+                        @endif
+                    </dd>
+                </div>
             </dl>
+            @if ($househeadOptions->isNotEmpty())
+                <form method="POST" action="{{ route('households.househead.update', $household) }}" class="mt-3">
+                    @csrf
+                    @method('PUT')
+                    <label class="form-label" for="househead_id">Change househead</label>
+                    <select id="househead_id" name="househead_id" class="form-select @error('househead_id') is-invalid @enderror" required
+                            @error('househead_id') aria-invalid="true" aria-describedby="househead-error" @enderror>
+                        <option value="">Choose a household member</option>
+                        @foreach ($househeadOptions as $member)
+                            <option value="{{ $member->id }}" @selected(filter_var(old('househead_id', $household->househead?->id), FILTER_VALIDATE_INT) === $member->id)>
+                                {{ $member->full_name }} · {{ $member->reference }}
+                            </option>
+                        @endforeach
+                    </select>
+                    @error('househead_id')<div id="househead-error" class="invalid-feedback">{{ $message }}</div>@enderror
+                    <button type="submit" class="dash-button dash-button-secondary mt-2">Save househead</button>
+                </form>
+            @endif
         </section>
         <section class="dash-panel" aria-labelledby="household-record-title">
             <div class="dash-panel-heading"><h2 id="household-record-title">Registration details</h2></div>
             <dl class="dash-profile-details">
-                <div><dt>Registered</dt><dd>{{ $household->created_at->timezone('Asia/Manila')->format('F j, Y · g:i A') }}</dd></div>
-                <div><dt>Last updated</dt><dd>{{ $household->updated_at->timezone('Asia/Manila')->format('F j, Y · g:i A') }}</dd></div>
+                <div><dt>Registered</dt><dd>{{ $household->created_at?->timezone('Asia/Manila')->format('F j, Y · g:i A') ?? 'Not recorded' }}</dd></div>
+                <div><dt>Last updated</dt><dd>{{ $household->updated_at?->timezone('Asia/Manila')->format('F j, Y · g:i A') ?? 'Not recorded' }}</dd></div>
             </dl>
             <p class="small text-muted mt-3 mb-0">Age groups use recorded dates of birth and today's date in Manila. Members without a birth date are included in the total only.</p>
         </section>
@@ -39,17 +66,17 @@
     <section class="dash-panel dash-register-panel mt-4" aria-labelledby="household-members-title">
         <div class="dash-panel-heading flex-wrap p-4">
             <h2 id="household-members-title">Household members</h2>
-            @can('manage-residents')<a class="dash-button dash-button-primary" href="{{ route('residents.create', ['household_id' => $household->id]) }}"><x-bibms-icon name="plus" /> Register resident</a>@endcan
+            @can('manage-residents')@if ($household->household_no)<a class="dash-button dash-button-primary" href="{{ route('residents.create', ['household_id' => $household->id]) }}"><x-bibms-icon name="plus" /> Register resident</a>@else<span class="text-muted small">Edit this household to confirm its survey number before adding residents.</span>@endif @endcan
         </div>
         @if ($residents->isNotEmpty())
             <div class="table-responsive" role="region" aria-label="Household members" tabindex="0">
                 <table class="table dash-register-table">
-                    <caption class="visually-hidden">Members registered to {{ $household->household_no }}, with links to their resident profiles.</caption>
+                    <caption class="visually-hidden">Members registered to {{ $household->number_label }}, with links to their resident profiles.</caption>
                     <thead><tr><th scope="col">Resident</th><th scope="col">Date of birth</th><th scope="col">Age</th><th scope="col">Sex</th><th scope="col">Civil status</th><th scope="col">Contact number</th></tr></thead>
                     <tbody>
                         @foreach ($residents as $resident)
                             <tr>
-                                <th scope="row"><a class="dash-record-link" href="{{ route('residents.show', $resident) }}">{{ $resident->full_name }}</a></th>
+                                <th scope="row"><a class="dash-record-link" href="{{ route('residents.show', $resident) }}">{{ $resident->full_name }}</a><small class="registry-id">{{ $resident->reference }}{{ $resident->is_househead ? ' · Househead' : '' }}</small></th>
                                 <td>{{ $resident->birth_date?->format('M j, Y') ?? 'Not recorded' }}</td>
                                 <td>@if ($resident->birth_date && $resident->birth_date->toDateString() <= $today->toDateString()){{ (int) \Carbon\CarbonImmutable::parse($resident->birth_date->toDateString(), 'Asia/Manila')->diffInYears($today, true) }}@else Not recorded @endif</td>
                                 <td>{{ $resident->sex ?? 'Not recorded' }}</td>

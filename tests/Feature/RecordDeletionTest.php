@@ -14,6 +14,7 @@ use App\Models\FinanceTransaction;
 use App\Models\HealthAppointment;
 use App\Models\HealthRecord;
 use App\Models\Household;
+use App\Models\Purok;
 use App\Models\RecordDeletion;
 use App\Models\Resident;
 use App\Models\ResidentAccessRequest;
@@ -58,6 +59,7 @@ class RecordDeletionTest extends TestCase
     private function record(string $type): Model
     {
         return match ($type) {
+            'puroks' => Purok::factory()->create(),
             'households' => Household::factory()->create(), 'residents' => Resident::factory()->create(),
             'emergency' => EmergencyIncident::factory()->create(), 'health' => HealthRecord::factory()->create(),
             'budgets' => Budget::factory()->create(), 'finance' => FinanceTransaction::factory()->create(),
@@ -128,7 +130,7 @@ class RecordDeletionTest extends TestCase
     public function test_the_warning_names_every_record_and_requires_a_fresh_password(): void
     {
         $this->admin();
-        $record = Household::factory()->create(['household_no' => '<b>HH-DANGER</b>']);
+        $record = Household::factory()->for(Purok::factory()->create())->createQuietly(['household_no' => '<b>HH-DANGER</b>']);
         $review = $this->post(route('deletions.review', 'households'), ['ids' => [$record->id]])->assertRedirect();
         $this->get($review->headers->get('Location'))->assertOk()
             ->assertSeeText('Warning: review this selection carefully')->assertSeeText('Your current admin password')
@@ -201,9 +203,9 @@ class RecordDeletionTest extends TestCase
     public function test_expired_tokens_and_changed_records_require_a_new_review(): void
     {
         $this->admin();
-        $record = Household::factory()->create();
+        $record = Household::factory()->create(['survey_date' => '2026-01-01']);
         $token = $this->token('households', [$record->id]);
-        $record->update(['address' => 'Changed after review']);
+        $record->update(['survey_date' => '2026-01-02']);
         $this->confirm('households', $token)->assertSessionHasErrors('ids');
         $this->assertModelExists($record);
         $this->travel(11)->minutes();
@@ -233,6 +235,19 @@ class RecordDeletionTest extends TestCase
         $this->confirm('households', $token)->assertSessionHasErrors('ids');
         $this->assertModelExists($first);
         $this->assertModelExists($second);
+        $this->assertDatabaseCount('record_deletions', 0);
+    }
+
+    public function test_a_purok_cannot_be_removed_if_a_house_is_added_after_the_warning(): void
+    {
+        $this->admin();
+        $purok = Purok::factory()->create();
+        $token = $this->token('puroks', [$purok->id]);
+        $household = Household::factory()->for($purok)->create();
+
+        $this->confirm('puroks', $token)->assertSessionHasErrors('ids');
+        $this->assertModelExists($purok);
+        $this->assertModelExists($household);
         $this->assertDatabaseCount('record_deletions', 0);
     }
 
@@ -335,7 +350,7 @@ class RecordDeletionTest extends TestCase
 
     public function test_selection_controls_appear_only_for_admins_and_only_for_the_visible_page(): void
     {
-        Household::factory()->count(11)->sequence(fn ($sequence): array => ['household_no' => sprintf('HH-%02d', $sequence->index)])->create();
+        Household::factory()->count(11)->sequence(fn ($sequence): array => ['household_no' => sprintf('HH-%04d', $sequence->index + 1)])->create();
         $this->admin();
         $response = $this->get(route('households.index'))->assertOk()->assertSeeText('Select all on this page')->assertSeeText('Delete selected');
         $this->assertSame(10, substr_count($response->getContent(), 'data-delete-item'));
@@ -359,20 +374,24 @@ class RecordDeletionTest extends TestCase
     {
         $this->admin();
         $this->record($type);
-        $response = $this->get(route(DeleteRecords::TYPES[$type]['route']))->assertOk()
+        $url = $type === 'access_requests'
+            ? route('residents.index', ['legacy' => 1])
+            : route(DeleteRecords::TYPES[$type]['route']);
+        $response = $this->get($url)->assertOk()
             ->assertSee('id="delete-'.$type.'"', false)->assertSeeText('Select all on this page');
         $document = new \DOMDocument;
         $document->loadHTML($response->getContent(), LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
         $page = new \DOMXPath($document);
-        $form = $page->query('//form[@data-delete-selection]')->item(0);
+        $formId = 'delete-'.$type;
+        $form = $page->query('//form[@data-delete-selection and @id="'.$formId.'"]')->item(0);
         $this->assertTrue($form->hasAttribute('hidden'));
-        $this->assertSame(1, $page->query('//details[@data-delete-menu]/summary')->length);
-        $this->assertSame(0, $page->query('//details[@data-delete-menu][@open]')->length);
+        $this->assertSame(1, $page->query('./details[@data-delete-menu]/summary', $form->parentNode)->length);
+        $this->assertSame(0, $page->query('./details[@data-delete-menu][@open]', $form->parentNode)->length);
         $this->assertSame(0, $page->query('//button[@name="only_id"]')->length);
-        foreach ($page->query('//*[@data-delete-for]') as $selection) {
+        foreach ($page->query('//*[@data-delete-for="'.$formId.'"]') as $selection) {
             $this->assertTrue($selection->hasAttribute('hidden'));
         }
-        $items = (new \DOMXPath($document))->query('//input[@data-delete-item]');
+        $items = $page->query('//*[@data-delete-for="'.$formId.'"]//input[@data-delete-item] | //input[@data-delete-item and @form="'.$formId.'"]');
         $this->assertGreaterThan(0, $items->length);
         foreach ($items as $item) {
             $this->assertSame('delete-'.$type, $item->getAttribute('form'));

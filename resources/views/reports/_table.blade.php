@@ -11,7 +11,7 @@
                     @foreach ($report->row($record) as $cell)<td>{{ $cell === '' ? '—' : $cell }}</td>@endforeach
                 </tr>
             @empty
-                <tr><td colspan="{{ count($report->headings()) }}" class="report-empty">No records in this date range. Try another period.</td></tr>
+                <tr><td colspan="{{ count($report->headings()) }}" class="report-empty">{{ $report->includesAllGroups() ? 'No records registered yet.' : 'No records in this date range. Try another period.' }}</td></tr>
             @endforelse
         </tbody>
     </table>

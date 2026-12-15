@@ -81,10 +81,31 @@ class BarangayProjectTest extends TestCase
         $future = BarangayProject::factory()->create(['title' => 'FUTURE PROJECT', 'published_at' => '2020-03-02 00:00:00']);
         $this->actingAs(User::factory()->resident()->create());
 
-        $this->get(route('portal.projects.index'))->assertOk()->assertSeeText('PUBLIC PROJECT')->assertDontSeeText(['DRAFT PROJECT', 'FUTURE PROJECT']);
-        $this->get(route('portal.projects.show', $published))->assertOk();
+        $this->get(route('portal.projects.index'))->assertRedirect(route('portal.index').'#barangay-projects');
+        $this->get(route('portal.index'))->assertOk()
+            ->assertSee('data-projects-disclosure open', false)
+            ->assertSeeText(['Show projects', 'Hide projects', 'PUBLIC PROJECT'])
+            ->assertDontSeeText(['DRAFT PROJECT', 'FUTURE PROJECT']);
+        $this->get(route('portal.projects.show', $published))->assertOk()
+            ->assertSee('href="'.route('portal.index').'#barangay-projects"', false);
         $this->get(route('portal.projects.show', $draft))->assertNotFound();
         $this->get(route('portal.projects.show', $future))->assertNotFound();
+    }
+
+    public function test_project_pagination_stays_on_the_overview_and_links_back_to_the_projects_section(): void
+    {
+        $oldest = BarangayProject::factory()->published()->create([
+            'title' => 'EARLIEST PROJECT', 'published_at' => now()->subDays(10),
+        ]);
+        BarangayProject::factory()->published()->count(12)->create();
+        $this->actingAs(User::factory()->resident()->create());
+
+        $pageTwo = route('portal.index', ['projects_page' => 2]);
+        $this->get(route('portal.index'))->assertOk()->assertDontSeeText($oldest->title)
+            ->assertSee($pageTwo.'#barangay-projects');
+        $this->get($pageTwo)->assertOk()->assertSeeText($oldest->title)
+            ->assertSeeText(['Upcoming activities', 'Local news']);
+        $this->get(route('portal.projects.index', ['page' => 2]))->assertRedirect($pageTwo.'#barangay-projects');
     }
 
     public function test_project_finances_use_exact_posted_expenses_without_leaking_ledger_data(): void
@@ -187,7 +208,7 @@ class BarangayProjectTest extends TestCase
         $this->actingAs(User::factory()->resident()->create());
 
         $this->get(route('portal.projects.show', $project))->assertOk()->assertSee($markup)->assertDontSee($markup, false);
-        $this->get(route('portal.projects.index'))->assertOk()->assertSee($markup)->assertDontSee($markup, false);
+        $this->get(route('portal.index'))->assertOk()->assertSee($markup)->assertDontSee($markup, false);
     }
 
     private function projectData(Budget $budget): array

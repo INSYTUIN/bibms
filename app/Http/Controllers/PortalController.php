@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Activity;
 use App\Models\Announcement;
+use App\Models\BarangayProject;
 use App\Models\EmergencyIncident;
 use App\Models\HealthAppointment;
 use App\Models\User;
@@ -21,13 +22,14 @@ class PortalController extends Controller
     public function index(Request $request): View
     {
         $latestAnnouncements = Announcement::query()->visibleTo($request->user())->published()->with('images')->latest('published_at')->orderByDesc('id')->limit(3)->get();
-        $upcomingActivities = Activity::upcoming()->orderBy('starts_at')->orderBy('id')->limit(5)->get();
+        $upcomingActivities = Activity::upcoming()->withParticipation($request->user()->resident_id)
+            ->orderBy('starts_at')->orderBy('id')->limit(5)->get();
         $alertCount = EmergencyIncident::query()->where('reporter_user_id', $request->user()->id)->whereIn('status', ['open', 'responding'])->count();
         $appointmentCount = HealthAppointment::query()->whereBelongsTo($request->user())->whereIn('status', ['requested', 'confirmed'])->count();
-        $appointments = HealthAppointment::query()->whereBelongsTo($request->user())->latest('id')->limit(3)->get();
-        $incidents = EmergencyIncident::query()->where('reporter_user_id', $request->user()->id)->latest('id')->limit(3)->get();
+        $projects = BarangayProject::published()->withPublicBudget()->latest('published_at')->orderByDesc('id')
+            ->paginate(12, pageName: 'projects_page')->fragment('barangay-projects');
 
-        return view('portal.index', compact('latestAnnouncements', 'upcomingActivities', 'alertCount', 'appointmentCount', 'appointments', 'incidents'));
+        return view('portal.index', compact('latestAnnouncements', 'upcomingActivities', 'alertCount', 'appointmentCount', 'projects'));
     }
 
     public function edit(): View

@@ -4,7 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\NewsThumbnail;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -34,6 +37,36 @@ class NewsThumbnailTest extends TestCase
 
         $this->get(route('portal.news.thumbnail', ['title' => 'Digos community health update']))
             ->assertRedirect(asset('news-placeholder.svg'));
+    }
+
+    public function test_punctuated_headlines_use_a_search_that_returns_the_available_article_image(): void
+    {
+        $title = '2,669 Davao del Sur BHWs receive ₱7.4M honorarium';
+        $image = 'http://www.bing.com/th?id=ONUT.article-photo&pid=News';
+        $this->actingAs(User::factory()->resident()->create());
+        Http::preventStrayRequests();
+        Http::fake([NewsThumbnail::FEED_URL.'*' => function (Request $request) use ($title, $image): PromiseInterface {
+            return Http::response($request['q'] === $title ? $this->feed($title, $image) : '<rss><channel/></rss>');
+        }]);
+
+        $this->get(route('portal.news.thumbnail', ['title' => $title]))
+            ->assertRedirect('https://www.bing.com/th?id=ONUT.article-photo&pid=News');
+
+        Http::assertSentCount(1);
+    }
+
+    public function test_old_failed_lookups_do_not_hide_images_after_the_lookup_is_fixed(): void
+    {
+        $title = 'Digos community health update';
+        Cache::put('news-thumbnail:v1:'.hash('sha256', $title), ['url' => null], 900);
+        $this->actingAs(User::factory()->resident()->create());
+        Http::preventStrayRequests();
+        Http::fake([NewsThumbnail::FEED_URL.'*' => Http::response($this->feed($title, 'https://www.bing.com/th?id=available'))]);
+
+        $this->get(route('portal.news.thumbnail', ['title' => $title]))->assertRedirect('https://www.bing.com/th?id=available');
+        $this->get(route('portal.news.thumbnail', ['title' => $title]))->assertRedirect('https://www.bing.com/th?id=available');
+
+        Http::assertSentCount(1);
     }
 
     #[DataProvider('unsafeImages')]

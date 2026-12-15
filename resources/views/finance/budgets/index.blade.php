@@ -9,8 +9,9 @@
     <form class="dash-panel dash-filter-form" method="GET" action="{{ route('finance.budgets.index') }}" role="search" aria-label="Search budget allocations">
         <div><label class="form-label" for="budget-search">Budget name</label><input class="form-control" type="search" name="q" id="budget-search" value="{{ $search }}" maxlength="150"></div>
         <div><label class="form-label" for="budget-year">Year (optional)</label><input class="form-control" type="number" name="year" id="budget-year" min="1900" max="9999" value="{{ $year }}" placeholder="All years"></div>
+        <x-record-filter-select name="sort" label="Sort by" :options="$order->labels()" :selected="$filters['sort'] ?? null" />
         <button class="dash-button dash-button-primary" type="submit">Search</button>
-        @if ($search !== '' || $year)<a class="dash-button dash-button-secondary" href="{{ route('finance.budgets.index') }}">Clear filters</a>@endif
+        @if (array_filter($filters))<a class="dash-button dash-button-secondary" href="{{ route('finance.budgets.index') }}">Clear filters</a>@endif
     </form>
     <x-delete-selection type="budgets" />
     <section class="dash-panel dash-register-panel">

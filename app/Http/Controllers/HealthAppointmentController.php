@@ -4,6 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Messaging;
 use App\Models\HealthAppointment;
+use App\Models\HealthRecord;
+use App\RecordDateRange;
+use App\RecordOrder;
+use App\RegistryId;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,19 +21,46 @@ class HealthAppointmentController extends Controller
 {
     public function index(Request $request): View
     {
-        $filters = $request->validate(['status' => ['nullable', Rule::in(array_keys(HealthAppointment::STATUS_LABELS))]]);
-        $status = $filters['status'] ?? null;
-        $appointments = HealthAppointment::query()->with('resident')
-            ->when($status, fn (Builder $query): Builder => $query->where('status', $status))
-            ->orderByRaw("CASE WHEN status = 'requested' THEN 0 WHEN status = 'confirmed' THEN 1 ELSE 2 END")
-            ->orderBy('preferred_date')->orderBy('id')->paginate(15)->withQueryString();
+        $order = new RecordOrder([
+            'queue' => ['Pending requests first', ['preferred_date' => 'asc', 'id' => 'asc']],
+            'earliest' => ['Earliest preferred date', ['preferred_date' => 'asc', 'id' => 'asc']],
+            'latest' => ['Latest preferred date', ['preferred_date' => 'desc', 'id' => 'desc']],
+            'newest' => ['Newest submitted requests', ['created_at' => 'desc', 'id' => 'desc']],
+        ]);
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', Rule::in(array_keys(HealthAppointment::STATUS_LABELS))],
+            'service_type' => ['nullable', Rule::in(array_keys(HealthRecord::SERVICE_LABELS))],
+            'sort' => ['nullable', $order->rule()],
+            ...RecordDateRange::rules($request),
+        ]);
+        $search = trim($filters['q'] ?? '');
+        $query = HealthAppointment::query()->with('resident');
+        foreach (['status', 'service_type'] as $field) {
+            if (isset($filters[$field])) {
+                $query->where($field, $filters[$field]);
+            }
+        }
+        foreach (preg_split('/\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY) as $term) {
+            $query->where(function (Builder $appointments) use ($term): void {
+                $appointments->whereHas('resident', fn (Builder $resident) => $resident->matchingNameOrId($term));
+                if ($id = RegistryId::parse($term, 'AP')) {
+                    $appointments->orWhereKey($id);
+                }
+            });
+        }
+        RecordDateRange::apply($query, 'preferred_date', $filters);
+        if (($filters['sort'] ?? 'queue') === 'queue') {
+            $query->orderByRaw("CASE WHEN status = 'requested' THEN 0 WHEN status = 'confirmed' THEN 1 ELSE 2 END");
+        }
+        $appointments = $order->apply($query, $filters['sort'] ?? null)->paginate(15)->withQueryString();
 
-        return view('appointments.index', compact('appointments', 'status'));
+        return view('appointments.index', compact('appointments', 'filters', 'search', 'order'));
     }
 
     public function show(HealthAppointment $appointment, Messaging $messaging): View
     {
-        $appointment->load(['resident.household', 'user']);
+        $appointment->load(['resident.household.purok', 'user']);
         $updates = $appointment->updates()->latest('id')->paginate(10);
         $messageRecipient = $messaging->canContact(auth()->user(), $appointment->user) ? $appointment->user : null;
 

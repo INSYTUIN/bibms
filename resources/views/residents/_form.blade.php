@@ -3,17 +3,28 @@
 @endif
 <p class="dash-form-intro">Household, first name, and last name are required. Other details can be added when available.</p>
 <div class="dash-field-grid">
-    <div class="dash-field-wide">
+    <div class="dash-field-wide" data-household-selector data-household-search-url="{{ route('households.options') }}">
+        <div class="mb-3" data-household-search-controls hidden>
+            <label class="form-label" for="household-search">Search households</label>
+            <input id="household-search" type="search" class="form-control" data-household-search
+                   placeholder="Household number, purok, or resident name" maxlength="100" autocomplete="off"
+                   aria-controls="household_id" aria-describedby="household-search-status">
+            <div class="form-text" id="household-search-status" data-household-search-status role="status" aria-live="polite">Type to find a household, then select it below.</div>
+        </div>
         <label class="form-label" for="household_id">Household</label>
-        <select id="household_id" name="household_id" class="form-select @error('household_id') is-invalid @enderror"
+        <select id="household_id" name="household_id" data-household-options class="form-select @error('household_id') is-invalid @enderror"
                 required aria-invalid="{{ $errors->has('household_id') ? 'true' : 'false' }}"
                 aria-describedby="household-help{{ $errors->has('household_id') ? ' household-error' : '' }}">
             <option value="">Select a household</option>
-            @foreach ($households as $household)
-                <option value="{{ $household->id }}" @selected((string) old('household_id', $resident->household_id) === (string) $household->id)>{{ $household->household_no }} — {{ $household->purok }}</option>
+            @foreach ($households->groupBy('purok.name')->sortKeys(SORT_NATURAL | SORT_FLAG_CASE) as $purokName => $purokHouseholds)
+                <optgroup label="{{ $purokName }}">
+                    @foreach ($purokHouseholds as $household)
+                        <option value="{{ $household->id }}" @selected(filter_var(old('household_id', $resident->household_id), FILTER_VALIDATE_INT) === $household->id)>{{ $household->option_label }}</option>
+                    @endforeach
+                </optgroup>
             @endforeach
         </select>
-        <div class="form-text" id="household-help">The household supplies the resident's address and purok.</div>
+        <div class="form-text" id="household-help">The household supplies the resident's purok within Barangay Balutakay.</div>
         @error('household_id')<div id="household-error" class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
 
@@ -30,9 +41,9 @@
             <input id="{{ $field }}" name="{{ $field }}"
                    type="{{ $field === 'birth_date' ? 'date' : ($field === 'contact_phone' ? 'tel' : 'text') }}"
                    class="form-control @error($field) is-invalid @enderror"
-                   value="{{ old($field, $field === 'birth_date' ? $resident->birth_date?->format('Y-m-d') : $resident->{$field}) }}"
+                   value="{{ is_array(old($field)) ? '' : old($field, $field === 'birth_date' ? $resident->birth_date?->format('Y-m-d') : $resident->{$field}) }}"
                    @if ($maxlength) maxlength="{{ $maxlength }}" @endif
-                   @if ($field === 'birth_date') max="{{ now('Asia/Manila')->toDateString() }}" @endif
+                   @if ($field === 'birth_date') min="1900-01-01" max="{{ now('Asia/Manila')->toDateString() }}" @endif
                    @required(in_array($field, ['first_name', 'last_name'], true))
                    aria-invalid="{{ $errors->has($field) ? 'true' : 'false' }}"
                    @if ($errors->has($field)) aria-describedby="{{ $field }}-error" @endif>
@@ -55,3 +66,6 @@
         </div>
     @endforeach
 </div>
+@pushOnce('scripts', 'household-selector')
+    <script src="{{ asset('js/bibms-household-selector.js') }}" defer></script>
+@endPushOnce

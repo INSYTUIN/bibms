@@ -13,10 +13,10 @@ class NewsThumbnail
 
     public function url(string $title): ?string
     {
-        $result = Cache::remember('news-thumbnail:v1:'.hash('sha256', $title), 900, function () use ($title): array {
+        $result = Cache::remember('news-thumbnail:v2:'.hash('sha256', $title), 900, function () use ($title): array {
             try {
                 $response = Http::connectTimeout(1)->timeout(3)->withOptions(['allow_redirects' => false])
-                    ->get(self::FEED_URL, ['q' => '"'.$title.'"', 'format' => 'rss', 'mkt' => 'en-PH'])->throw();
+                    ->get(self::FEED_URL, ['q' => $title, 'format' => 'rss', 'mkt' => 'en-PH'])->throw();
                 $body = $response->body();
                 if (! $response->successful() || strlen($body) > 1048576 || preg_match('/<!DOCTYPE|<!ENTITY/i', $body)) {
                     return ['url' => null];

@@ -8,6 +8,7 @@ use App\Models\EmergencyIncident;
 use App\Models\FinanceTransaction;
 use App\Models\HealthRecord;
 use App\Models\Household;
+use App\Models\Purok;
 use App\Models\Resident;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -21,7 +22,7 @@ use InvalidArgumentException;
 class ImportRecords
 {
     public const TYPES = [
-        'households' => ['label' => 'Households', 'gate' => 'manage-households', 'route' => 'households.index', 'columns' => ['household_no', 'purok', 'address', 'contact_phone']],
+        'households' => ['label' => 'Households', 'gate' => 'manage-households', 'route' => 'households.index', 'columns' => ['household_no', 'purok', 'survey_date']],
         'residents' => ['label' => 'Residents', 'gate' => 'manage-residents', 'route' => 'residents.index', 'columns' => ['household_no', 'first_name', 'middle_name', 'last_name', 'suffix', 'birth_date', 'sex', 'civil_status', 'contact_phone']],
         'emergency' => ['label' => 'Emergency incidents', 'gate' => 'access-emergency', 'route' => 'emergency.index', 'columns' => ['title', 'category', 'priority', 'location', 'description', 'reported_at', 'household_no', 'contact_name', 'contact_phone']],
         'health' => ['label' => 'Health visits', 'gate' => 'access-health', 'route' => 'health.index', 'columns' => ['resident_id', 'service_type', 'visited_on', 'provider_name', 'visit_notes', 'follow_up_on']],
@@ -37,7 +38,7 @@ class ImportRecords
     }
 
     /** @return array{rows: list<array{line: int, data: array, fingerprint: string}>, errors: list<array{line: int, message: string}>} */
-    public function validate(string $type, array $rows): array
+    public function validate(string $type, array $rows, bool $confirming = false): array
     {
         $valid = [];
         $errors = [];
@@ -45,7 +46,7 @@ class ImportRecords
         $reserved = [];
         foreach ($rows as $row) {
             $data = $row['values'];
-            $validator = Validator::make($data, $this->rules($type));
+            $validator = Validator::make($data, $this->rules($type), ['household_no.regex' => Household::INVALID_NUMBER]);
             if ($validator->fails()) {
                 foreach ($validator->errors()->all() as $message) {
                     $errors[] = ['line' => $row['line'], 'message' => $message];
@@ -56,14 +57,15 @@ class ImportRecords
             $data = $validator->validated();
             try {
                 $data = $this->normalize($type, $data);
+                if ($confirming && ($row['parent_id'] ?? null) !== $this->parentId($type, $data)) {
+                    throw new InvalidArgumentException('The linked record changed after preview. Check the register and upload the file again.');
+                }
             } catch (InvalidArgumentException $exception) {
                 $errors[] = ['line' => $row['line'], 'message' => $exception->getMessage()];
 
                 continue;
             }
-            $identity = Arr::only($data, $this->identityColumns($type));
-            $identity = array_map(fn (mixed $value): mixed => is_string($value) ? mb_strtolower($value) : $value, $identity);
-            $fingerprint = $this->fingerprint($type, $identity);
+            $fingerprint = $this->rowFingerprint($type, $data);
             if (isset($seen[$fingerprint]) || DataImportItem::query()->where('type', $type)->where('fingerprint', $fingerprint)->exists() || $this->alreadyExists($type, $data)) {
                 $errors[] = ['line' => $row['line'], 'message' => 'This row duplicates an existing record or another row in the file. Existing records are never overwritten.'];
 
@@ -91,6 +93,16 @@ class ImportRecords
         return ['rows' => $valid, 'errors' => $errors];
     }
 
+    public function parentId(string $type, array $data): ?int
+    {
+        return match ($type) {
+            'households' => $data['purok_id'],
+            'residents', 'emergency' => $data['household_id'],
+            'health' => $data['resident_id'],
+            default => null,
+        };
+    }
+
     public function lockReferences(string $type, array $rows): void
     {
         if ($type === 'finance') {
@@ -106,12 +118,14 @@ class ImportRecords
                 })->orderBy('id')->lockForUpdate()->get();
             }
         }
-        if (in_array($type, ['residents', 'emergency'], true)) {
-            Household::query()->whereIn('household_no', array_filter(array_column(array_column($rows, 'values'), 'household_no')))
-                ->orderBy('id')->lockForUpdate()->get();
-        }
-        if ($type === 'health') {
-            Resident::query()->whereIn('id', array_column(array_column($rows, 'values'), 'resident_id'))->orderBy('id')->lockForUpdate()->get();
+        $parent = match ($type) {
+            'households' => Purok::class,
+            'residents', 'emergency' => Household::class,
+            'health' => Resident::class,
+            default => null,
+        };
+        if ($parent !== null) {
+            $parent::query()->whereKey(array_filter(array_column($rows, 'parent_id')))->orderBy('id')->lockForUpdate()->get(['id']);
         }
     }
 
@@ -164,15 +178,29 @@ class ImportRecords
 
     private function normalize(string $type, array $data): array
     {
+        if ($type === 'households') {
+            $purokId = RegistryId::parse($data['purok'], 'PRK');
+            $purok = $purokId !== null ? Purok::query()->find($purokId)
+                : Purok::query()->where('name_key', mb_strtolower(RegistryId::purokName($data['purok'])))->first();
+            if (! $purok) {
+                throw new InvalidArgumentException('Unknown purok. Register it first, then use its exact name or ID.');
+            }
+            $data['purok_id'] = $purok->id;
+            unset($data['purok']);
+            $data['household_no'] = RegistryId::household($data['household_no']);
+            if (Household::query()->where('review_number', $data['household_no'])->exists()) {
+                throw new InvalidArgumentException('An older household may use this survey number. Resolve it in the register first.');
+            }
+        }
         if (in_array($type, ['residents', 'emergency'], true)) {
-            $household = empty($data['household_no']) ? null : Household::query()->where('household_no', $data['household_no'])->first();
-            if ($type === 'residents' && $household === null) {
-                throw new InvalidArgumentException('The household number does not exist. Import households first.');
+            $data['household_id'] = null;
+            if ($data['household_no'] !== null) {
+                $number = RegistryId::household($data['household_no']);
+                $data['household_id'] = $number === null ? null : Household::query()->where('household_no', $number)->value('id');
+                if (! $data['household_id']) {
+                    throw new InvalidArgumentException('The household number does not exist. Confirm the survey number in the household register first.');
+                }
             }
-            if (! empty($data['household_no']) && $household === null) {
-                throw new InvalidArgumentException('The household number does not exist.');
-            }
-            $data['household_id'] = $household?->id;
             unset($data['household_no']);
         }
         if ($type === 'emergency') {
@@ -183,7 +211,12 @@ class ImportRecords
             $data['reported_at'] = $reportedAt->format('Y-m-d H:i:s');
         }
         if ($type === 'health') {
-            $data['resident_id'] = (int) $data['resident_id'];
+            $residentId = RegistryId::parse((string) $data['resident_id'], 'RES')
+                ?? filter_var($data['resident_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if (! $residentId || ! Resident::query()->whereKey($residentId)->exists()) {
+                throw new InvalidArgumentException('Use an existing resident ID from the resident register.');
+            }
+            $data['resident_id'] = $residentId;
         }
         if ($type === 'budgets') {
             $data['fiscal_year'] = (int) $data['fiscal_year'];
@@ -209,11 +242,29 @@ class ImportRecords
         return $data;
     }
 
+    private function rowFingerprint(string $type, array $data): string
+    {
+        $identity = Arr::only($data, $this->identityColumns($type));
+
+        return $this->fingerprint($type, array_map(fn (mixed $value): mixed => is_string($value) ? mb_strtolower($value) : $value, $identity));
+    }
+
+    public function syncSurveyNumber(Household $household): void
+    {
+        if ($household->wasChanged('household_no')) {
+            DataImportItem::query()->where('type', 'households')->where('record_id', $household->id)
+                ->update(['fingerprint' => $this->rowFingerprint('households', ['household_no' => $household->household_no])]);
+        }
+    }
+
     private function alreadyExists(string $type, array $data): bool
     {
+        if ($type === 'residents') {
+            return Resident::query()->where('household_id', $data['household_id'])->matchingPerson(new Resident($data))->exists();
+        }
+
         $query = match ($type) {
             'households' => Household::query(),
-            'residents' => Resident::query(),
             'emergency' => EmergencyIncident::query(),
             'health' => HealthRecord::query(),
             'budgets' => Budget::withTrashed(),
@@ -249,15 +300,15 @@ class ImportRecords
 
         return match ($type) {
             'households' => [
-                'household_no' => ['required', 'string', 'max:30'], 'purok' => ['required', 'string', 'max:100'],
-                'address' => ['required', 'string', 'max:255'], 'contact_phone' => ['nullable', 'string', 'max:30'],
+                'household_no' => Household::NUMBER_RULES, 'purok' => ['required', 'string', 'max:100'],
+                'survey_date' => ['required', ...$date],
             ],
             'residents' => [
-                'household_no' => ['required', 'string', 'max:30'], 'first_name' => ['required', 'string', 'max:100'],
+                'household_no' => Household::NUMBER_RULES, 'first_name' => ['required', 'string', 'max:100'],
                 'middle_name' => ['nullable', 'string', 'max:100'], 'last_name' => ['required', 'string', 'max:100'],
                 'suffix' => ['nullable', 'string', 'max:20'], 'birth_date' => ['nullable', ...$date],
                 'sex' => ['nullable', Rule::in(Resident::SEX_OPTIONS)], 'civil_status' => ['nullable', Rule::in(Resident::CIVIL_STATUS_OPTIONS)],
-                'contact_phone' => ['nullable', 'string', 'max:30'],
+                'contact_phone' => ['nullable', 'string', 'max:30', 'regex:/^\+?(?=.*[0-9])[0-9 ()-]+$/D'],
             ],
             'emergency' => [
                 'title' => ['required', 'string', 'max:150'], 'category' => ['required', Rule::in(array_keys(EmergencyIncident::CATEGORY_LABELS))],
@@ -266,7 +317,7 @@ class ImportRecords
                 'household_no' => ['nullable', 'string', 'max:30'], 'contact_name' => ['nullable', 'string', 'max:100'], 'contact_phone' => ['nullable', 'string', 'max:30'],
             ],
             'health' => [
-                'resident_id' => ['required', 'integer', 'exists:residents,id'], 'service_type' => ['required', Rule::in(array_keys(HealthRecord::SERVICE_LABELS))],
+                'resident_id' => ['required', 'regex:/^(?:RES-)?[0-9]{1,19}$/iD'], 'service_type' => ['required', Rule::in(array_keys(HealthRecord::SERVICE_LABELS))],
                 'visited_on' => ['required', ...$date], 'provider_name' => ['nullable', 'string', 'max:150'],
                 'visit_notes' => ['required', 'string', 'max:5000'],
                 'follow_up_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:visited_on', 'before_or_equal:9999-12-31'],

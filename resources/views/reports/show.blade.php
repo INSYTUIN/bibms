@@ -38,7 +38,7 @@
 
     <section class="dash-panel dash-register-panel">
         <div class="report-results-heading">
-            <p><strong>{{ number_format($records->total()) }}</strong> {{ $records->total() === 1 ? 'record' : 'records' }} in this period</p>
+            <p><strong>{{ number_format($records->total()) }}</strong> {{ $records->total() === 1 ? 'record' : 'records' }}{{ $report->includesAllGroups() ? '' : ' in this period' }}</p>
             <div class="dash-form-actions">
                 <a class="dash-button dash-button-secondary" href="{{ route('reports.print', ['report' => $report->type, 'from' => $report->from->toDateString(), 'to' => $report->to->toDateString()]) }}">Print summary</a>
                 <a class="dash-button dash-button-primary" href="{{ route('reports.export', ['report' => $report->type, 'from' => $report->from->toDateString(), 'to' => $report->to->toDateString()]) }}">Download CSV</a>
@@ -49,5 +49,5 @@
             <div class="dash-register-pagination">{{ $records->links('pagination::bootstrap-5') }}</div>
         @endif
     </section>
-    <p class="report-note">CSV downloads include every matching record. Printable summaries include up to 500 records. These reports show current records and statuses for the selected period.</p>
+    <p class="report-note">CSV downloads include every matching record. Printable summaries include up to 500 records.</p>
 @endsection

@@ -9,7 +9,7 @@
     </div>
     <ol class="dash-agenda-list">
         @forelse ($upcomingActivities as $activity)
-            <li>
+            <li id="activity-{{ $activity->id }}">
                 <span class="dash-agenda-marker dash-agenda-marker-{{ $activity::CATEGORIES[$activity->category]['tone'] }}"><x-bibms-icon :name="$activity::CATEGORIES[$activity->category]['icon']" /></span>
                 <div class="dash-agenda-content">
                     <span class="dash-agenda-category">{{ $activity::CATEGORIES[$activity->category]['label'] }}</span>
@@ -18,6 +18,9 @@
                         <span><x-bibms-icon name="clock" /><time datetime="{{ $activity->starts_at->toIso8601String() }}">{{ $activity->starts_at->timezone('Asia/Manila')->format('M j, Y · g:i A') }}</time></span>
                         <span><x-bibms-icon name="pin" /> {{ $activity->location }}</span>
                     </p>
+                    @can('access-portal')
+                        @include('activities._participation', ['joinFrom' => 'overview'])
+                    @endcan
                 </div>
             </li>
         @empty

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Purok;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Gate;
@@ -47,7 +48,7 @@ class AccessTest extends TestCase
         $user = User::factory()->make(['role' => $role]);
 
         $this->actingAs($user)->post(route('households.store'), [
-            'household_no' => 'HH-0001', 'purok' => 'Purok 1', 'address' => 'Balutakay',
+            'household_no' => 'HH-0001', 'purok_id' => Purok::factory()->create(['name' => 'Purok 1'])->id, 'survey_date' => '2026-01-15',
         ])->assertForbidden();
 
         $this->assertDatabaseCount('households', 0);

@@ -4,9 +4,12 @@ namespace Tests\Feature;
 
 use App\Models\Budget;
 use App\Models\EmergencyIncident;
+use App\Models\EvacuationCenter;
+use App\Models\EvacuationStay;
 use App\Models\FinanceTransaction;
 use App\Models\HealthRecord;
 use App\Models\Household;
+use App\Models\Purok;
 use App\Models\Resident;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Sequence;
@@ -30,7 +33,7 @@ class ReportTest extends TestCase
     public static function guestUrls(): array
     {
         $cases = ['catalog' => ['/reports']];
-        foreach (['households', 'residents', 'emergency', 'health', 'finance'] as $type) {
+        foreach (['puroks', 'households', 'residents', 'emergency', 'evacuations', 'health', 'finance'] as $type) {
             foreach (['', '/print', '/export'] as $suffix) {
                 $cases[$type.$suffix] = ['/reports/'.$type.$suffix];
             }
@@ -59,10 +62,10 @@ class ReportTest extends TestCase
     public static function catalogRoles(): array
     {
         return [
-            'administrator' => ['admin', ['households', 'residents', 'emergency', 'health', 'finance'], []],
-            'emergency' => ['emergency', ['households', 'residents', 'emergency'], ['health', 'finance']],
-            'health' => ['health', ['households', 'residents', 'health'], ['emergency', 'finance']],
-            'finance' => ['finance', ['finance'], ['households', 'residents', 'emergency', 'health']],
+            'administrator' => ['admin', ['puroks', 'households', 'residents', 'emergency', 'evacuations', 'health', 'finance'], []],
+            'emergency' => ['emergency', ['puroks', 'households', 'residents', 'emergency', 'evacuations'], ['health', 'finance']],
+            'health' => ['health', ['puroks', 'households', 'residents', 'health'], ['emergency', 'evacuations', 'finance']],
+            'finance' => ['finance', ['finance'], ['puroks', 'households', 'residents', 'emergency', 'evacuations', 'health']],
         ];
     }
 
@@ -87,7 +90,7 @@ class ReportTest extends TestCase
     {
         $this->actingAs(User::factory()->make(['role' => $role]));
 
-        $this->get(route('reports.show', $type))->assertOk()->assertSeeText('No records in this date range.');
+        $this->get(route('reports.show', $type))->assertOk()->assertSeeText(in_array($type, ['puroks', 'evacuations'], true) ? 'No records registered yet.' : 'No records in this date range.');
         $this->get(route('reports.print', $type))->assertOk()->assertSeeText('Print / Save as PDF');
         $export = $this->get(route('reports.export', $type))->assertOk()->assertDownload();
         $this->assertCount(1, $this->csvRows($export));
@@ -96,6 +99,9 @@ class ReportTest extends TestCase
     public static function permittedReports(): array
     {
         return [
+            'admin puroks' => ['admin', 'puroks'], 'admin evacuations' => ['admin', 'evacuations'],
+            'emergency puroks' => ['emergency', 'puroks'], 'emergency evacuations' => ['emergency', 'evacuations'],
+            'health puroks' => ['health', 'puroks'],
             'admin households' => ['admin', 'households'], 'admin residents' => ['admin', 'residents'],
             'admin emergency' => ['admin', 'emergency'], 'admin health' => ['admin', 'health'], 'admin finance' => ['admin', 'finance'],
             'emergency households' => ['emergency', 'households'], 'emergency residents' => ['emergency', 'residents'],
@@ -120,11 +126,13 @@ class ReportTest extends TestCase
         $cases = [
             'emergency health' => ['emergency', 'health'], 'emergency finance' => ['emergency', 'finance'],
             'health emergency' => ['health', 'emergency'], 'health finance' => ['health', 'finance'],
+            'finance puroks' => ['finance', 'puroks'], 'finance evacuations' => ['finance', 'evacuations'],
+            'health evacuations' => ['health', 'evacuations'],
             'finance households' => ['finance', 'households'], 'finance residents' => ['finance', 'residents'],
             'finance emergency' => ['finance', 'emergency'], 'finance health' => ['finance', 'health'],
         ];
         foreach (['pending', 'unknown'] as $role) {
-            foreach (['households', 'residents', 'emergency', 'health', 'finance'] as $type) {
+            foreach (['puroks', 'households', 'residents', 'emergency', 'evacuations', 'health', 'finance'] as $type) {
                 $cases[$role.' '.$type] = [$role, $type];
             }
         }
@@ -177,11 +185,58 @@ class ReportTest extends TestCase
         ];
     }
 
+    public function test_purok_reports_separate_current_registration_totals_from_period_totals(): void
+    {
+        $purok = Purok::factory()->create(['name' => 'Purok 1']);
+        $empty = Purok::factory()->create(['name' => 'Purok 2']);
+        $old = Household::factory()->for($purok)->create(['created_at' => '2020-02-29 15:59:59']);
+        $new = Household::factory()->for($purok)->create(['created_at' => '2020-02-29 16:00:00']);
+        Resident::factory()->for($old)->create(['created_at' => '2020-03-01 15:59:59']);
+        Resident::factory()->for($new)->create(['created_at' => '2020-03-01 16:00:00']);
+        $this->actingAs(User::factory()->make(['role' => 'health']));
+        $period = ['report' => 'puroks', 'from' => '2020-03-01', 'to' => '2020-03-01'];
+
+        $this->get(route('reports.show', $period))->assertOk()->assertViewHas('summary', [
+            'Registered puroks' => '2', 'Current households' => '2', 'Current residents' => '2',
+            'Households registered in period' => '1', 'Residents registered in period' => '1',
+        ]);
+        $this->get(route('reports.print', $period))->assertOk()->assertSeeText($empty->reference);
+        $rows = $this->csvRows($this->get(route('reports.export', $period))->assertOk());
+        $this->assertSame([$purok->reference, 'Purok 1', '2', '2', '1', '1'], $rows[1]);
+        $this->assertSame([$empty->reference, 'Purok 2', '0', '0', '0', '0'], $rows[2]);
+    }
+
+    public function test_evacuation_reports_count_arrivals_and_departures_independently_without_resident_details(): void
+    {
+        $center = EvacuationCenter::factory()->create(['name' => 'Barangay Gym', 'address' => 'Balutakay', 'capacity' => 35, 'is_open' => true]);
+        $empty = EvacuationCenter::factory()->create(['name' => 'School']);
+        $resident = Resident::factory()->create(['first_name' => 'Private', 'last_name' => 'Evacuee']);
+        EvacuationStay::factory()->for($center, 'evacuationCenter')->for($resident)->create([
+            'checked_in_at' => '2020-02-29 15:59:59', 'checked_out_at' => '2020-02-29 16:00:00',
+        ]);
+        EvacuationStay::factory()->for($center, 'evacuationCenter')->create(['checked_in_at' => '2020-03-01 15:59:59']);
+        EvacuationStay::factory()->for($center, 'evacuationCenter')->create([
+            'checked_in_at' => '2020-03-01 16:00:00', 'checked_out_at' => '2020-03-01 17:00:00',
+        ]);
+        $this->actingAs(User::factory()->make(['role' => 'emergency']));
+        $period = ['report' => 'evacuations', 'from' => '2020-03-01', 'to' => '2020-03-01'];
+
+        $this->get(route('reports.show', $period))->assertOk()->assertViewHas('summary', [
+            'Registered centers' => '2', 'Arrivals in period' => '1', 'Departures in period' => '1', 'Currently inside' => '1',
+        ])->assertDontSeeText($resident->full_name);
+        $this->get(route('reports.print', $period))->assertOk()->assertSeeText($empty->reference)->assertDontSeeText($resident->full_name);
+        $csv = $this->get(route('reports.export', $period))->assertOk();
+        $rows = $this->csvRows($csv);
+        $this->assertSame([$center->reference, 'Barangay Gym', 'Balutakay', 'Open for check-in', '35', '1', '1', '1'], $rows[1]);
+        $this->assertSame(['0', '0', '0'], array_slice($rows[2], -3));
+    }
+
     public function test_household_reports_use_inclusive_manila_registration_dates_and_current_member_counts(): void
     {
         Household::factory()->create(['created_at' => '2020-02-29 15:59:59']);
-        $start = Household::factory()->create(['created_at' => '2020-02-29 16:00:00', 'purok' => 'Purok 1']);
-        $end = Household::factory()->create(['created_at' => '2020-03-01 15:59:59', 'purok' => 'Purok 1']);
+        $purok = Purok::factory()->create(['name' => 'Purok 1']);
+        $start = Household::factory()->create(['created_at' => '2020-02-29 16:00:00', 'purok_id' => $purok->id]);
+        $end = Household::factory()->create(['created_at' => '2020-03-01 15:59:59', 'purok_id' => $purok->id]);
         Household::factory()->create(['created_at' => '2020-03-01 16:00:00']);
         Resident::factory()->count(2)->for($start)->create();
         $this->actingAs(User::factory()->make(['role' => 'emergency']));
@@ -199,7 +254,7 @@ class ReportTest extends TestCase
 
     public function test_resident_reports_link_households_and_count_distinct_households_within_the_period(): void
     {
-        $household = Household::factory()->create(['household_no' => 'HH-REPORT', 'purok' => 'Purok 2']);
+        $household = Household::factory()->create(['household_no' => 'HH-0101', 'purok_id' => Purok::factory()->create(['name' => 'Purok 2'])->id]);
         $resident = Resident::factory()->for($household)->create([
             'first_name' => 'Ana', 'middle_name' => 'Cruz', 'last_name' => 'Santos', 'suffix' => 'Jr.',
             'sex' => 'Female', 'created_at' => '2020-02-29 16:00:00',
@@ -212,7 +267,7 @@ class ReportTest extends TestCase
 
         $response->assertOk()->assertViewHas('summary', ['Registered residents' => '2', 'Households represented' => '1']);
         $rows = $this->csvRows($this->get(route('reports.export', ['report' => 'residents', 'from' => '2020-03-01', 'to' => '2020-03-31']))->assertOk());
-        $this->assertSame(['Ana Cruz Santos Jr.', 'HH-REPORT', 'Purok 2', 'Female', '2020-03-01 00:00'], $rows[1]);
+        $this->assertSame(['Ana Cruz Santos Jr.', 'HH-0101', 'Purok 2', 'Female', '2020-03-01 00:00', $resident->reference, $household->purok->reference], $rows[1]);
         $this->assertSame($resident->id, $response->viewData('records')->first()->id);
     }
 
@@ -322,12 +377,13 @@ class ReportTest extends TestCase
     #[DataProvider('unsafeCells')]
     public function test_csv_neutralizes_spreadsheet_formulas_in_user_supplied_text(string $value): void
     {
-        Household::factory()->create(['address' => $value, 'created_at' => '2020-03-01']);
+        $household = Household::factory()->create(['created_at' => '2020-03-01']);
+        Purok::query()->whereKey($household->purok_id)->update(['name' => $value]);
         $this->actingAs(User::factory()->make(['role' => 'admin']));
 
         $rows = $this->csvRows($this->get(route('reports.export', ['report' => 'households', 'from' => '2020-03-01', 'to' => '2020-03-31']))->assertOk());
 
-        $this->assertSame("'".$value, $rows[1][2]);
+        $this->assertSame("'".$value, $rows[1][1]);
     }
 
     public static function unsafeCells(): array
@@ -342,26 +398,44 @@ class ReportTest extends TestCase
 
     public function test_csv_preserves_unicode_commas_quotes_and_multiline_text(): void
     {
-        $address = "Sitio Niño, \"Balutakay\"\nSecond line";
-        Household::factory()->create(['address' => $address, 'created_at' => '2020-03-01']);
+        $purok = "Sitio Niño, \"Balutakay\"\nSecond line";
+        $household = Household::factory()->create(['created_at' => '2020-03-01']);
+        Purok::query()->whereKey($household->purok_id)->update(['name' => $purok]);
         $this->actingAs(User::factory()->make(['role' => 'admin']));
 
         $rows = $this->csvRows($this->get(route('reports.export', ['report' => 'households', 'from' => '2020-03-01', 'to' => '2020-03-31']))->assertOk());
 
         $this->assertCount(2, $rows);
-        $this->assertSame($address, $rows[1][2]);
+        $this->assertSame($purok, $rows[1][1]);
     }
 
     public function test_preview_and_print_escape_user_supplied_values(): void
     {
         $markup = '<script>alert("report")</script>';
-        Household::factory()->create(['household_no' => $markup, 'purok' => $markup, 'address' => $markup, 'created_at' => '2020-03-01']);
+        Household::factory()->createQuietly(['household_no' => $markup, 'purok_id' => Purok::factory()->create(['name' => $markup])->id, 'created_at' => '2020-03-01']);
         $this->actingAs(User::factory()->make(['role' => 'admin']));
 
         foreach (['reports.show', 'reports.print'] as $route) {
             $this->get(route($route, ['report' => 'households', 'from' => '2020-03-01', 'to' => '2020-03-31']))
                 ->assertOk()->assertSee($markup)->assertDontSee($markup, false);
         }
+    }
+
+    public function test_household_reports_export_survey_dates_and_leave_unknown_dates_blank(): void
+    {
+        Household::factory()->create(['household_no' => 'HH-0102', 'survey_date' => '2020-02-29', 'address' => 'Legacy location', 'created_at' => '2020-03-01']);
+        Household::factory()->create(['household_no' => 'HH-0103', 'survey_date' => null, 'created_at' => '2020-03-01']);
+        $this->actingAs(User::factory()->make(['role' => 'admin']));
+        $parameters = ['report' => 'households', 'from' => '2020-03-01', 'to' => '2020-03-31'];
+
+        foreach (['reports.show', 'reports.print'] as $route) {
+            $this->get(route($route, $parameters))->assertOk()
+                ->assertSeeText('Date of survey')->assertSeeText('2020-02-29')->assertDontSeeText('Legacy location');
+        }
+        $rows = $this->csvRows($this->get(route('reports.export', $parameters))->assertOk());
+
+        $this->assertSame('Date of survey', $rows[0][2]);
+        $this->assertSame(['HH-0102' => '2020-02-29', 'HH-0103' => ''], array_column(array_slice($rows, 1), 2, 0));
     }
 
     /** @return list<list<string>> */

@@ -22,7 +22,7 @@
                 @if ($incident->resolved_at)<div><dt>Resolved (Manila)</dt><dd>{{ $incident->resolved_at->timezone('Asia/Manila')->format('F j, Y · g:i A') }}</dd></div>@endif
                 <div><dt>Affected household</dt><dd>
                     @if ($incident->household)
-                        <a class="dash-record-link" href="{{ route('residents.index', ['household_id' => $incident->household_id]) }}">{{ $incident->household->household_no }} · {{ $incident->household->purok }}</a>
+                        <a class="dash-record-link" href="{{ route('residents.index', ['household_id' => $incident->household_id]) }}">{{ $incident->household->number_label }} · {{ $incident->household->purok->name }}</a>
                     @else No specific household @endif
                 </dd></div>
                 <div><dt>Contact person</dt><dd>{{ $incident->contact_name ?? 'Not recorded' }}</dd></div>

@@ -2,7 +2,7 @@
 @section('title', $appointment->reference)
 @section('breadcrumb', 'Appointment review')
 @section('content')
-    <header class="dash-page-heading"><div><p class="dash-eyebrow">{{ $appointment->reference }}</p><h1>{{ $appointment->resident->full_name }}</h1><p class="dash-page-description">{{ $appointment->resident->household->household_no }} · {{ $appointment->resident->household->purok }}</p></div><a class="dash-button dash-button-secondary" href="{{ route('appointments.index') }}">All appointments</a></header>
+    <header class="dash-page-heading"><div><p class="dash-eyebrow">{{ $appointment->reference }}</p><h1>{{ $appointment->resident->full_name }}</h1><p class="dash-page-description">{{ $appointment->resident->household->number_label }} · {{ $appointment->resident->household->purok->name }}</p></div><a class="dash-button dash-button-secondary" href="{{ route('appointments.index') }}">All appointments</a></header>
     @if(session('success'))<div class="alert alert-success" role="status">{{ session('success') }}</div>@endif
     @if($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
     @include('messages._contact', ['messageSubject' => 'Health appointment '.$appointment->reference])

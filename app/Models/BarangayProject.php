@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\BarangayProjectFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable(['title', 'location', 'description', 'status', 'progress'])]
+#[Hidden(['proof_image_path'])]
 class BarangayProject extends Model
 {
     /** @use HasFactory<BarangayProjectFactory> */

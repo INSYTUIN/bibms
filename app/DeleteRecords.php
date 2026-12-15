@@ -16,6 +16,7 @@ use App\Models\HealthRecord;
 use App\Models\Household;
 use App\Models\MessageBroadcast;
 use App\Models\MessageBroadcastRecipient;
+use App\Models\Purok;
 use App\Models\RecordDeletion;
 use App\Models\Resident;
 use App\Models\ResidentAccessRequest;
@@ -24,11 +25,13 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class DeleteRecords
 {
     public const TYPES = [
+        'puroks' => ['model' => Purok::class, 'label' => 'Puroks', 'route' => 'puroks.index', 'warning' => 'Only empty puroks can be deleted. All households and residents must be retained or reassigned first.'],
         'households' => ['model' => Household::class, 'label' => 'Households', 'route' => 'households.index', 'warning' => 'Households cannot be deleted while residents or incidents are linked to them.'],
         'residents' => ['model' => Resident::class, 'label' => 'Residents', 'route' => 'residents.index', 'warning' => 'Resident profiles cannot be deleted while login accounts, health visits, or appointments are linked to them.'],
         'emergency' => ['model' => EmergencyIncident::class, 'label' => 'Emergency incidents', 'route' => 'emergency.index', 'warning' => 'Deleting an incident permanently removes its response history and resident messages.'],
@@ -77,8 +80,9 @@ class DeleteRecords
     public function label(string $type, Model $record): string
     {
         return match ($type) {
-            'households' => $record->household_no,
-            'residents' => $record->full_name,
+            'puroks' => $record->reference.' · '.$record->name,
+            'households' => $record->number_label,
+            'residents' => $record->reference.' · '.$record->full_name,
             'health', 'emergency', 'appointments' => $record->reference,
             'budgets', 'users' => $record->name,
             'finance' => $record->reference.' · '.$record->description,
@@ -91,6 +95,9 @@ class DeleteRecords
     public function blockers(string $type, Model $record, User $actor): array
     {
         $reasons = [];
+        if ($type === 'puroks' && $record->households()->exists()) {
+            $reasons[] = 'This purok still contains households. Reassign them before deleting it.';
+        }
         if ($type === 'households') {
             if ($record->residents()->exists()) {
                 $reasons[] = 'Move or delete the linked residents first.';
@@ -105,6 +112,9 @@ class DeleteRecords
             }
             if ($record->healthRecords()->exists() || HealthAppointment::query()->where('resident_id', $record->id)->exists()) {
                 $reasons[] = 'Remove the linked health records and appointments first.';
+            }
+            if ($record->evacuationStays()->exists()) {
+                $reasons[] = 'This resident has evacuation attendance history and must be retained.';
             }
         }
         if ($type === 'budgets' && ($record->transactions()->exists() || BarangayProject::query()->where('budget_id', $record->id)->exists())) {
@@ -134,7 +144,8 @@ class DeleteRecords
      */
     public function delete(string $type, array $ids, User $actor, string $password, array $fingerprints): int
     {
-        return DB::transaction(function () use ($type, $ids, $actor, $password, $fingerprints): int {
+        $projectProofPaths = [];
+        $deletedCount = DB::transaction(function () use ($type, $ids, $actor, $password, $fingerprints, &$projectProofPaths): int {
             $admin = User::query()->lockForUpdate()->findOrFail($actor->id);
             abort_unless($admin->role === 'admin', 403);
             if (! Hash::check($password, $admin->password)) {
@@ -143,7 +154,13 @@ class DeleteRecords
             if ($type === 'finance') {
                 Budget::withTrashed()->whereIn('id', FinanceTransaction::query()->whereKey($ids)->select('budget_id'))->orderBy('id')->lockForUpdate()->get();
             }
+            if ($type === 'residents') {
+                Household::query()->whereIn('id', Resident::query()->whereKey($ids)->select('household_id'))->orderBy('id')->lockForUpdate()->get(['id']);
+            }
             $records = $this->records($type, $ids, true);
+            if ($type === 'projects') {
+                $projectProofPaths = $records->pluck('proof_image_path')->filter()->all();
+            }
             foreach ($records as $record) {
                 if (! isset($fingerprints[$record->id]) || ! hash_equals($fingerprints[$record->id], $this->fingerprint($record))) {
                     throw ValidationException::withMessages(['ids' => 'A selected record changed after you opened the warning. Nothing was deleted. Review the latest records and try again.']);
@@ -171,5 +188,11 @@ class DeleteRecords
 
             return count($ids);
         }, 3);
+
+        if ($projectProofPaths !== []) {
+            Storage::disk('local')->delete($projectProofPaths);
+        }
+
+        return $deletedCount;
     }
 }

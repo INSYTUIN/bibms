@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Purok;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -57,6 +58,7 @@ class DashboardTest extends TestCase
     {
         $user = User::factory()->make(['role' => 'admin']);
 
+        Purok::factory()->create();
         $this->actingAs($user)->get(route('home'))
             ->assertOk()
             ->assertSee('href="'.route('households.create').'"', false);

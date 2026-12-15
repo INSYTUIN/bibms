@@ -14,7 +14,7 @@
                 <form action="{{ route('resident-access.update', $accessRequest) }}" method="POST">@csrf @method('PUT')
                     <x-form-field type="select" name="decision" label="Decision" required><option value="approved" @selected(old('decision') === 'approved')>Approve and link resident</option><option value="declined" @selected(old('decision') === 'declined')>Decline</option></x-form-field>
                     <x-form-field type="select" name="resident_id" label="Verified resident (required for approval)"><option value="">Select the verified resident</option>
-                        @foreach ($residents as $resident)<option value="{{ $resident->id }}" @selected((string)old('resident_id') === (string)$resident->id)>{{ $resident->full_name }} · {{ $resident->birth_date?->format('Y-m-d') ?? 'Birth date unavailable' }} · {{ $resident->household->household_no }}</option>@endforeach
+                        @foreach ($residents as $resident)<option value="{{ $resident->id }}" @selected((string)old('resident_id') === (string)$resident->id)>{{ $resident->full_name }} · {{ $resident->birth_date?->format('Y-m-d') ?? 'Birth date unavailable' }} · {{ $resident->household->number_label }} · {{ $resident->reference }}</option>@endforeach
                     </x-form-field>
                     <x-form-field type="textarea" name="review_message" label="Reply to applicant" rows="4" maxlength="2000" required />
                     <button class="dash-button dash-button-primary" type="submit">Save review</button>

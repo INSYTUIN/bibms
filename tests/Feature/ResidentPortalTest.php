@@ -23,7 +23,7 @@ class ResidentPortalTest extends TestCase
     public static function guestEndpoints(): array
     {
         return [
-            'home' => ['get', '/portal'], 'alerts' => ['get', '/portal/emergencies'],
+            'home' => ['get', '/portal'], 'maps' => ['get', '/portal/maps'], 'alerts' => ['get', '/portal/emergencies'],
             'alert form' => ['get', '/portal/emergencies/create'], 'alert submit' => ['post', '/portal/emergencies'],
             'alert details' => ['get', '/portal/emergencies/1'],
             'appointments' => ['get', '/portal/appointments'], 'appointment form' => ['get', '/portal/appointments/create'],
@@ -37,7 +37,9 @@ class ResidentPortalTest extends TestCase
     #[DataProvider('unlinkedRoles')]
     public function test_portal_requires_an_active_linked_resident_account(string $role): void
     {
-        $this->actingAs(User::factory()->make(['role' => $role, 'resident_id' => null]))->get(route('portal.index'))->assertForbidden();
+        $this->actingAs(User::factory()->make(['role' => $role, 'resident_id' => null]));
+        $this->get(route('portal.index'))->assertForbidden();
+        $this->get(route('portal.maps'))->assertForbidden();
     }
 
     public static function unlinkedRoles(): array
@@ -54,6 +56,42 @@ class ResidentPortalTest extends TestCase
             ->assertDontSee('href="'.route('residents.index').'"', false)
             ->assertDontSee('href="'.route('finance.index').'"', false)
             ->assertDontSee('href="'.route('reports.index').'"', false);
+    }
+
+    public function test_overview_shortcuts_lead_to_service_dashboards_and_omit_recent_record_lists(): void
+    {
+        $this->actingAs(User::factory()->resident()->create());
+
+        $this->get(route('portal.index'))->assertOk()
+            ->assertSee('href="'.route('portal.emergencies.index').'"><span class="portal-service-icon"', false)
+            ->assertSee('href="'.route('portal.appointments.index').'"><span class="portal-service-icon"', false)
+            ->assertSee('href="'.route('portal.evacuations.index').'"><span class="portal-service-icon"', false)
+            ->assertDontSee('href="'.route('portal.emergencies.create').'"', false)
+            ->assertDontSee('href="'.route('portal.appointments.create').'"', false)
+            ->assertDontSee('href="'.route('portal.projects.index').'"', false)
+            ->assertDontSeeText(['My recent reports', 'My appointments']);
+        $this->get(route('portal.emergencies.index'))->assertOk()->assertSee('href="'.route('portal.emergencies.create').'"', false);
+        $this->get(route('portal.appointments.index'))->assertOk()->assertSee('href="'.route('portal.appointments.create').'"', false);
+    }
+
+    public function test_maps_are_opened_from_the_sidebar_on_their_own_page(): void
+    {
+        $this->actingAs(User::factory()->resident()->create());
+
+        $this->get(route('portal.index'))->assertOk()
+            ->assertSee('href="'.route('portal.maps').'"', false)
+            ->assertDontSeeText(['Geohazard maps', 'Evacuation map'])
+            ->assertDontSee('bibms-geohazards.js');
+
+        $this->get(route('portal.maps'))->assertOk()
+            ->assertSee('href="'.route('portal.maps').'" aria-current="page"', false)
+            ->assertSeeText(['Geohazard maps', 'Digos City', 'Hagonoy'])
+            ->assertSee('href="'.route('portal.evacuations.index').'"', false)
+            ->assertDontSeeText(['Evacuation map', 'Map not yet available.'])
+            ->assertSee('href="'.asset('geohazards/RXI_Digos_Geohazard.jpg').'"', false)
+            ->assertSee('href="'.asset('geohazards/RXI_Hagonoy_Geohazard.jpg').'"', false)
+            ->assertSee('bibms-geohazards.js')
+            ->assertDontSee('data-local-news=', false);
     }
 
     #[DataProvider('staffPaths')]

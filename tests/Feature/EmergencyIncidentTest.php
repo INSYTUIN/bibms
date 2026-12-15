@@ -309,6 +309,28 @@ class EmergencyIncidentTest extends TestCase
         ];
     }
 
+    public function test_incident_search_and_table_render_outside_the_statistics_grid(): void
+    {
+        $staff = User::factory()->make(['role' => 'emergency']);
+        $incident = EmergencyIncident::factory()->create();
+
+        $response = $this->actingAs($staff)->get(route('emergency.index', ['q' => $incident->reference]))
+            ->assertOk()->assertSeeText('1 incident listed');
+        $document = new \DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $page = new \DOMXPath($document);
+
+        $stats = '//section[@aria-label="Live incident totals across all records"]';
+        $this->assertSame(3, $page->query($stats.'/article')->length);
+        $form = $page->query($stats.'/following-sibling::form[@aria-label="Search incidents"][@method="GET"]')->item(0);
+        $this->assertNotNull($form);
+        $this->assertSame(route('emergency.index'), $form->getAttribute('action'));
+        foreach (['q', 'status', 'priority', 'category', 'from', 'to', 'sort'] as $field) {
+            $this->assertSame(1, $page->query('.//*[@name="'.$field.'"]', $form)->length, $field);
+        }
+        $this->assertSame(1, $page->query('following-sibling::section[@aria-label="Incident records"]//table', $form)->length);
+    }
+
     public function test_search_filters_remain_combined_and_match_reference_numbers(): void
     {
         $staff = User::factory()->make(['role' => 'emergency']);

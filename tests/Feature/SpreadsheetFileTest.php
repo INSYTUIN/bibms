@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\ImportRecords;
 use App\Models\DataImport;
 use App\Models\Household;
+use App\Models\Purok;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -27,8 +28,9 @@ class SpreadsheetFileTest extends TestCase
         $sheet = $book->getActiveSheet();
         $sheet->fromArray(ImportRecords::TYPES[$type]['columns']);
         if ($type === 'households') {
-            $sheet->fromArray(['HH-EXCEL', 'Purok 1', 'Balutakay', '09123456789'], null, 'A2');
-            $sheet->setCellValueExplicit('D2', '09123456789', DataType::TYPE_STRING);
+            Purok::factory()->create(['name' => 'Purok 1']);
+            $sheet->fromArray(['HH-0011', 'Purok 1', '2026-01-15'], null, 'A2');
+            $sheet->setCellValueExplicit('A2', 'HH-0011', DataType::TYPE_STRING);
         }
 
         return $book;
@@ -64,7 +66,8 @@ class SpreadsheetFileTest extends TestCase
         $this->assertSame('ready', $import->status);
         $this->assertDatabaseCount('households', 0);
         $this->post(route('imports.confirm', $import))->assertSessionHasNoErrors();
-        $this->assertSame('09123456789', Household::query()->sole()->contact_phone);
+        $this->assertSame('HH-0011', Household::query()->sole()->household_no);
+        $this->assertSame('2026-01-15', Household::query()->sole()->survey_date->format('Y-m-d'));
     }
 
     public function test_the_downloaded_excel_template_can_be_filled_and_uploaded(): void
@@ -76,7 +79,8 @@ class SpreadsheetFileTest extends TestCase
         try {
             file_put_contents($path, $response->streamedContent());
             $book = (new \PhpOffice\PhpSpreadsheet\Reader\Xlsx)->load($path);
-            $book->getActiveSheet()->fromArray(['HH-TEMPLATE', 'Purok 2', 'Main road', ''], null, 'A2');
+            Purok::factory()->create(['name' => 'Purok 2']);
+            $book->getActiveSheet()->fromArray(['HH-0012', 'Purok 2', '2026-01-15', ''], null, 'A2');
             $this->post(route('imports.store'), ['type' => 'households', 'file' => $this->excel($book)])->assertSessionHasNoErrors();
         } finally {
             unlink($path);
@@ -102,6 +106,24 @@ class SpreadsheetFileTest extends TestCase
     public static function calendars(): array
     {
         return ['windows' => [Date::CALENDAR_WINDOWS_1900, 36526], 'mac' => [Date::CALENDAR_MAC_1904, 35064]];
+    }
+
+    #[DataProvider('calendars')]
+    public function test_excel_survey_dates_are_normalized_and_saved_using_the_workbooks_calendar(int $calendar, int $serial): void
+    {
+        $book = $this->workbook();
+        $book->setExcelCalendar($calendar);
+        $book->getActiveSheet()->setCellValue('C2', $serial);
+        $book->getActiveSheet()->getStyle('C2')->getNumberFormat()->setFormatCode('yyyy-mm-dd');
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+
+        $this->post(route('imports.store'), ['type' => 'households', 'file' => $this->excel($book)])->assertSessionHasNoErrors();
+        $import = DataImport::query()->sole();
+        $this->assertSame('ready', $import->status);
+        $this->assertSame('2000-01-01', $import->payload[0]['values']['survey_date']);
+        $this->post(route('imports.confirm', $import))->assertSessionHasNoErrors();
+
+        $this->assertSame('2000-01-01', Household::query()->sole()->survey_date->format('Y-m-d'));
     }
 
     #[DataProvider('invalidWorkbooks')]
@@ -179,7 +201,7 @@ class SpreadsheetFileTest extends TestCase
 
     public static function invalidTextFiles(): array
     {
-        $header = "household_no,purok,address,contact_phone\n";
+        $header = "household_no,purok,survey_date,contact_phone\n";
 
         return [
             'old excel' => ['records.xls', 'not an xls'],
@@ -199,23 +221,27 @@ class SpreadsheetFileTest extends TestCase
         ];
     }
 
-    public function test_reordered_csv_columns_bom_blank_rows_and_optional_values_are_supported(): void
+    public function test_reordered_csv_with_blank_rows_and_a_legacy_household_phone_column_is_supported(): void
     {
-        $content = "\xEF\xBB\xBFADDRESS,contact_phone,purok,household_no\n\nBalutakay,,One,HH-CSV\n";
+        Purok::factory()->create(['name' => 'One']);
+        $content = "\xEF\xBB\xBFSURVEY_DATE,contact_phone,purok,household_no\n\n2026-01-15,09123456789,One,HH-0013\n";
         $this->actingAs(User::factory()->create(['role' => 'admin']))
             ->post(route('imports.store'), ['type' => 'households', 'file' => UploadedFile::fake()->createWithContent('records.csv', $content)])
             ->assertSessionHasNoErrors();
         $import = DataImport::query()->sole();
         $this->assertSame('ready', $import->status);
         $this->assertSame(3, $import->payload[0]['line']);
-        $this->assertNull($import->payload[0]['values']['contact_phone']);
+        $this->assertArrayNotHasKey('contact_phone', $import->payload[0]['values']);
+        $this->post(route('imports.confirm', $import))->assertSessionHasNoErrors();
+        $this->assertNull(Household::sole()->contact_phone);
     }
 
     public function test_a_full_two_hundred_row_file_can_be_imported(): void
     {
-        $content = "household_no,purok,address,contact_phone\n";
+        Purok::factory()->create(['name' => 'One']);
+        $content = "household_no,purok,survey_date,contact_phone\n";
         for ($row = 1; $row <= 200; $row++) {
-            $content .= 'HH-'.$row.",One,Road,\n";
+            $content .= 'HH-'.$row.",One,2026-01-15,\n";
         }
         $this->actingAs(User::factory()->create(['role' => 'admin']))
             ->post(route('imports.store'), ['type' => 'households', 'file' => UploadedFile::fake()->createWithContent('records.csv', $content)])

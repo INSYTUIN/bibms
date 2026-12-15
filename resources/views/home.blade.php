@@ -11,8 +11,8 @@
             <p class="dash-page-description">A clearer view of your community and daily operations.</p>
         </div>
         @can('manage-households')
-            <a class="dash-button dash-button-primary" href="{{ route('households.create') }}">
-                <x-bibms-icon name="plus" /> Add household
+            <a class="dash-button dash-button-primary" href="{{ $purokCount ? route('households.create') : route('puroks.create') }}">
+                <x-bibms-icon name="plus" /> {{ $purokCount ? 'Add household' : 'Add purok' }}
             </a>
         @endcan
         @cannot('manage-households')
@@ -133,14 +133,14 @@
                             <h2 id="household-chart-title">Households by purok</h2>
                             <p>A picture of the community we serve.</p>
                         </div>
-                        <span class="dash-soft-label">{{ $purokCount }} {{ $purokCount === 1 ? 'purok' : 'puroks' }}</span>
+                        <a class="dash-soft-label" href="{{ route('puroks.index') }}">{{ $purokCount }} {{ $purokCount === 1 ? 'purok' : 'puroks' }}</a>
                     </div>
                     <div class="dash-chart-key"><span class="dash-small-dot dash-dot-green"></span> Registered households <span>· Live records</span></div>
                     @if ($householdsByPurok->isNotEmpty())
                         <dl class="dash-live-chart" aria-label="Registered household counts by purok">
                             @foreach ($householdsByPurok as $purok)
                                 <div class="dash-live-chart-row">
-                                    <dt>{{ $purok->purok }}</dt>
+                                    <dt><a class="dash-record-link" href="{{ route('puroks.show', $purok) }}">{{ $purok->name }}</a></dt>
                                     <dd>
                                         <span class="dash-live-chart-track" aria-hidden="true"><span class="dash-live-chart-bar" style="width: {{ round($purok->total / $largestPurokCount * 100, 2) }}%"></span></span>
                                         <span>{{ $purok->total }}</span>

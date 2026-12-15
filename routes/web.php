@@ -1,15 +1,18 @@
 <?php
 
 use App\Http\Controllers\ActivityController;
+use App\Http\Controllers\ActivityParticipationController;
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AnnouncementImageController;
 use App\Http\Controllers\BarangayProjectController;
+use App\Http\Controllers\BarangayProjectProofImageController;
 use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\ConversationRequestController;
 use App\Http\Controllers\DataImportController;
 use App\Http\Controllers\EmergencyIncidentController;
 use App\Http\Controllers\EmergencyIncidentUpdateController;
+use App\Http\Controllers\EvacuationCenterController;
 use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\FinanceTransactionController;
 use App\Http\Controllers\FinanceTransactionVoidController;
@@ -18,6 +21,7 @@ use App\Http\Controllers\HealthFollowUpController;
 use App\Http\Controllers\HealthRecordController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\HouseholdController;
+use App\Http\Controllers\HouseholdOptionController;
 use App\Http\Controllers\MessageBroadcastController;
 use App\Http\Controllers\MessageController;
 use App\Http\Controllers\NewsThumbnailController;
@@ -25,8 +29,10 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PortalAppointmentController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\PortalEmergencyController;
+use App\Http\Controllers\PortalEvacuationController;
 use App\Http\Controllers\PortalNewsController;
 use App\Http\Controllers\PortalProjectController;
+use App\Http\Controllers\PurokController;
 use App\Http\Controllers\RecordDeletionController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ResidentAccessRequestController;
@@ -89,8 +95,10 @@ Route::resource('activities', ActivityController::class)->only(['create', 'store
     ->middleware(['auth', 'can:manage-activities']);
 Route::delete('/activities/{activity}', [ActivityController::class, 'destroy'])
     ->middleware(['auth', 'can:delete-records', 'throttle:6,1,record-delete'])->name('activities.destroy');
+Route::patch('/activities/{activity}/headcount', [ActivityController::class, 'updateHeadcount'])
+    ->middleware(['auth', 'can:manage-activities'])->name('activities.headcount.update');
 Route::resource('activities', ActivityController::class)->only(['index', 'show'])
-    ->middleware(['auth', 'can:view-activities']);
+    ->middleware(['auth', 'can:view-activities', 'cache.headers:private;no_store']);
 
 Route::get('/staff-account-access/{action}/{user?}', [StaffAccountAccessController::class, 'show'])
     ->where('action', 'create|edit')->whereNumber('user')
@@ -142,15 +150,28 @@ Route::prefix('finance')->name('finance.')->middleware(['auth', 'can:access-fina
     Route::resource('transactions', FinanceTransactionController::class)->only(['index', 'create', 'store', 'show']);
     Route::post('transactions/{transaction}/void', [FinanceTransactionVoidController::class, 'store'])->name('transactions.void');
 });
+Route::resource('puroks', PurokController::class)
+    ->only(['create', 'store', 'edit', 'update'])
+    ->middleware(['auth', 'can:manage-households', 'cache.headers:private;no_store']);
+Route::resource('puroks', PurokController::class)
+    ->only(['index', 'show'])
+    ->middleware(['auth', 'can:view-households', 'cache.headers:private;no_store']);
+
 Route::get('/households', [HouseholdController::class, 'index'])
     ->middleware(['auth', 'can:view-households', 'cache.headers:private;no_store'])
     ->name('households.index');
+
+Route::get('/households/options', [HouseholdOptionController::class, 'index'])
+    ->middleware(['auth', 'can:manage-residents', 'cache.headers:private;no_store', 'throttle:90,1,household-options'])
+    ->name('households.options');
 
 Route::get('/households/{household}', [HouseholdController::class, 'show'])
     ->whereNumber('household')->middleware(['auth', 'can:view-households', 'cache.headers:private;no_store'])->name('households.show');
 
 Route::get('/households/{household}/edit', [HouseholdController::class, 'edit'])
     ->middleware(['auth', 'can:manage-households', 'cache.headers:private;no_store'])->name('households.edit');
+Route::put('/households/{household}/househead', [HouseholdController::class, 'updateHousehead'])
+    ->middleware(['auth', 'can:manage-households'])->name('households.househead.update');
 Route::put('/households/{household}', [HouseholdController::class, 'update'])
     ->middleware(['auth', 'can:manage-households'])->name('households.update');
 
@@ -169,15 +190,26 @@ Route::prefix('reports')->name('reports.')->middleware(['auth', 'can:view-report
     Route::get('/{report}', [ReportController::class, 'show'])->name('show');
 });
 
-Route::get('/resident-register', [ResidentRegistrationController::class, 'create'])->middleware('guest')->name('resident-register');
-Route::post('/resident-register', [ResidentRegistrationController::class, 'store'])->middleware(['guest', 'throttle:5,60'])->name('resident-register.store');
+Route::middleware(['guest', 'cache.headers:private;no_store'])->group(function (): void {
+    Route::get('/resident-register', [ResidentRegistrationController::class, 'create'])->name('resident-register');
+    Route::post('/resident-register/check', [ResidentRegistrationController::class, 'preview'])
+        ->middleware('throttle:10,1,resident-registration-check')->name('resident-register.check');
+    Route::post('/resident-register/scan', [ResidentRegistrationController::class, 'preview'])
+        ->middleware('throttle:10,1,resident-registration-check')->name('resident-register.scan');
+    Route::get('/resident-register/confirm', [ResidentRegistrationController::class, 'confirm'])->name('resident-register.confirm');
+    Route::post('/resident-register', [ResidentRegistrationController::class, 'store'])
+        ->middleware('throttle:8,1,resident-registration-create')->name('resident-register.store');
+});
 Route::get('/my-resident-access', [ResidentRegistrationController::class, 'show'])->middleware(['auth', 'cache.headers:private;no_store'])->name('resident-access.status');
 
 Route::middleware(['auth', 'can:manage-users'])->group(function (): void {
     Route::get('/resident-access', [ResidentAccessRequestController::class, 'index'])->name('resident-access.index');
     Route::get('/resident-access/{accessRequest}', [ResidentAccessRequestController::class, 'show'])->name('resident-access.show');
     Route::put('/resident-access/{accessRequest}', [ResidentAccessRequestController::class, 'update'])->name('resident-access.update');
-    Route::get('/residents/{resident}/account', [ResidentAccountController::class, 'edit'])->name('residents.account.edit');
+    Route::get('/residents/{resident}/account', [ResidentAccountController::class, 'edit'])
+        ->middleware('cache.headers:private;no_store')->name('residents.account.edit');
+    Route::post('/residents/{resident}/account/registration-id', [ResidentAccountController::class, 'issueRegistrationId'])
+        ->middleware('throttle:30,1,resident-registration-issue')->name('residents.account.issue-registration');
     Route::post('/residents/{resident}/account', [ResidentAccountController::class, 'store'])->name('residents.account.store');
     Route::put('/residents/{resident}/account', [ResidentAccountController::class, 'update'])->name('residents.account.update');
 });
@@ -186,9 +218,27 @@ Route::resource('appointments', HealthAppointmentController::class)->only(['inde
     ->middleware(['auth', 'can:access-health']);
 Route::resource('projects', BarangayProjectController::class)->only(['index', 'create', 'store', 'edit', 'update'])
     ->middleware(['auth', 'can:access-finance']);
+Route::get('/projects/{project}/proof-image', [BarangayProjectProofImageController::class, 'show'])
+    ->middleware(['auth', 'auth.session', 'can:access-finance', 'cache.headers:private;no_store'])
+    ->name('projects.proof-image');
+
+Route::middleware(['auth', 'auth.session', 'can:access-emergency', 'cache.headers:private;no_store'])->group(function (): void {
+    Route::resource('evacuations', EvacuationCenterController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update']);
+    Route::post('/evacuations/{evacuation}/attendance', [EvacuationCenterController::class, 'record'])
+        ->middleware('throttle:40,1,evacuation-staff-attendance')->name('evacuations.record');
+    Route::post('/evacuations/{evacuation}/codes', [EvacuationCenterController::class, 'rotate'])
+        ->middleware('throttle:10,1,evacuation-codes')->name('evacuations.rotate');
+});
 
 Route::prefix('portal')->name('portal.')->middleware(['auth', 'auth.session', 'can:access-portal', 'cache.headers:private;no_store'])->group(function (): void {
+    Route::post('/activities/{activity}/join', [ActivityParticipationController::class, 'store'])->name('activities.join');
     Route::get('/', [PortalController::class, 'index'])->name('index');
+    Route::view('/maps', 'portal.maps')->name('maps');
+    Route::get('/evacuations', [PortalEvacuationController::class, 'index'])->name('evacuations.index');
+    Route::get('/evacuations/review', [PortalEvacuationController::class, 'review'])
+        ->middleware('throttle:30,1,evacuation-review')->name('evacuations.review');
+    Route::post('/evacuations/attendance', [PortalEvacuationController::class, 'record'])
+        ->middleware('throttle:12,1,evacuation-resident-attendance')->name('evacuations.record');
     Route::get('/news', [PortalNewsController::class, 'index'])->name('news');
     Route::get('/news/thumbnail', [NewsThumbnailController::class, 'index'])->middleware('throttle:60,1,news-thumbnails')->name('news.thumbnail');
     Route::get('/account', [PortalController::class, 'edit'])->name('account');
@@ -199,4 +249,6 @@ Route::prefix('portal')->name('portal.')->middleware(['auth', 'auth.session', 'c
     Route::resource('appointments', PortalAppointmentController::class)->only(['index', 'create', 'show', 'update']);
     Route::post('/appointments', [PortalAppointmentController::class, 'store'])->middleware('throttle:6,1,portal-appointments')->name('appointments.store');
     Route::resource('projects', PortalProjectController::class)->only(['index', 'show']);
+    Route::get('/projects/{project}/proof-image', [BarangayProjectProofImageController::class, 'show'])
+        ->name('projects.proof-image');
 });

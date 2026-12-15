@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Resident;
 use App\Models\User;
+use App\RegistrationQrCode;
 use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
@@ -16,11 +17,53 @@ use Illuminate\View\View;
 
 class ResidentAccountController extends Controller
 {
-    public function edit(Resident $resident): View
+    private const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '::1', '[::1]'];
+
+    public function edit(Request $request, Resident $resident): View
     {
         $account = $resident->account()->first();
+        $registrationId = null;
+        $registrationQr = null;
+        $registrationUsesLoopback = false;
+        $issued = $request->session()->get('issued_registration');
 
-        return view('resident-access.account', compact('resident', 'account'));
+        if ($account === null && ($issued['resident_id'] ?? null) === $resident->id
+            && $resident->acceptsPortalRegistration(hash('sha256', $issued['id']))) {
+            $registrationId = $issued['id'];
+            $registrationUrl = route('resident-register');
+            $origin = config('app.portal_registration_origin');
+            if (filled($origin) && in_array($request->getHost(), self::LOOPBACK_HOSTS, true)) {
+                $registrationUrl = rtrim($origin, '/').route('resident-register', absolute: false);
+            }
+
+            $registrationUsesLoopback = in_array(parse_url($registrationUrl, PHP_URL_HOST), self::LOOPBACK_HOSTS, true);
+            $registrationQr = RegistrationQrCode::image($registrationUrl.'#register='.$registrationId);
+        }
+
+        return view('resident-access.account', compact('resident', 'account', 'registrationId', 'registrationQr', 'registrationUsesLoopback'));
+    }
+
+    public function issueRegistrationId(Request $request, Resident $resident): RedirectResponse
+    {
+        $registrationId = DB::transaction(function () use ($request, $resident): string {
+            $this->lockAdministrator($request);
+            $record = Resident::query()->lockForUpdate()->findOrFail($resident->id);
+            if ($record->account()->exists()) {
+                throw ValidationException::withMessages(['registration_id' => 'This resident already has an account. Manage that login from this page.']);
+            }
+
+            $id = $record->reference.'-'.strtoupper(bin2hex(random_bytes(12)));
+            $record->portal_registration_hash = hash('sha256', $id);
+            $record->portal_registration_expires_at = now()->addDays(30);
+            $record->save();
+
+            return $id;
+        }, 3);
+
+        return redirect()->route('residents.account.edit', $resident)->with('issued_registration', [
+            'resident_id' => $resident->id,
+            'id' => $registrationId,
+        ]);
     }
 
     public function store(Request $request, Resident $resident): RedirectResponse
@@ -36,6 +79,8 @@ class ResidentAccountController extends Controller
             $account->resident_id = $record->id;
             $account->role = 'resident';
             $account->save();
+            $record->clearPortalRegistration();
+            $record->save();
         });
 
         return redirect()->route('residents.account.edit', $resident)->with('success', 'Resident login created. Give the sign-in details directly to the verified resident.');

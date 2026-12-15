@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Household;
+use App\Models\Purok;
 use App\Models\Resident;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Sequence;
@@ -326,8 +327,29 @@ class ResidentTest extends TestCase
         ))->create();
 
         $this->actingAs($user)->get(route('residents.index', ['q' => 'Santos', 'household_id' => $household->id]))
-            ->assertOk()->assertSeeText('11 residents found')->assertDontSeeText('Person10 Santos')
+            ->assertOk()->assertSeeText('11 residents found')->assertSeeText('Person00 Santos')->assertDontSeeText('Person10 Santos')
             ->assertSee('q=Santos&amp;household_id='.$household->id.'&amp;page=2', false);
+    }
+
+    public function test_register_lists_residents_z_to_a_and_groups_households_by_purok(): void
+    {
+        $user = User::factory()->make(['role' => 'health']);
+        $purokTen = Purok::factory()->create(['name' => 'Purok 10']);
+        $purokTwo = Purok::factory()->create(['name' => 'Purok 2']);
+        $firstHousehold = Household::factory()->for($purokTen)->create(['household_no' => 'HH-0001']);
+        $thirdHousehold = Household::factory()->for($purokTwo)->create(['household_no' => 'HH-0003']);
+        Household::factory()->for($purokTwo)->create(['household_no' => 'HH-0002']);
+        $firstResident = Resident::factory()->for($firstHousehold)->create(['last_name' => 'Aquino']);
+        $lastResident = Resident::factory()->for($thirdHousehold)->create(['last_name' => 'Zamora']);
+
+        $response = $this->actingAs($user)->get(route('residents.index', ['sort' => 'name_desc']))->assertOk();
+
+        $response->assertSeeText('Last name A–Z')->assertSeeText('Last name Z–A')
+            ->assertViewHas('residents', fn ($residents): bool => $residents->modelKeys() === [$lastResident->id, $firstResident->id]);
+        $response->assertSeeInOrder([
+            '<optgroup label="Purok 2">', '>HH-0002</option>', '>HH-0003</option>',
+            '<optgroup label="Purok 10">', '>HH-0001</option>',
+        ], false);
     }
 
     public function test_no_matches_provides_a_way_to_clear_filters(): void
@@ -354,23 +376,27 @@ class ResidentTest extends TestCase
             ->assertOk()->assertSee($resident->first_name)->assertDontSee($resident->first_name, false);
     }
 
-    public function test_household_register_links_to_members_and_prefilled_registration(): void
+    public function test_household_register_has_plain_numbers_and_ordered_profile_and_registration_icons(): void
     {
         $user = User::factory()->make(['role' => 'admin']);
         $household = Household::factory()->create();
         Resident::factory()->count(2)->for($household)->create();
 
         $this->actingAs($user)->get(route('households.index'))
-            ->assertOk()->assertSeeText('2 residents')
-            ->assertSee('href="'.route('residents.index', ['household_id' => $household->id]).'"', false)
-            ->assertSee('href="'.route('residents.create', ['household_id' => $household->id]).'"', false);
+            ->assertOk()->assertDontSee('href="'.route('residents.index', ['household_id' => $household->id]).'"', false)
+            ->assertDontSee('>'.$household->household_no.'</a>', false)
+            ->assertSeeInOrder([
+                '>'.$household->household_no.'</th>', 'data-label="Residents">2</td>',
+                'href="'.route('households.show', $household).'"', 'title="View household profile"><svg',
+                'href="'.route('residents.create', ['household_id' => $household->id]).'"', 'title="Add resident"><svg',
+            ], false);
     }
 
     public function test_dashboard_counts_and_purok_chart_reflect_registered_records(): void
     {
         $user = User::factory()->make(['role' => 'admin']);
-        $household = Household::factory()->create(['purok' => 'Purok 1']);
-        Household::factory()->create(['purok' => 'Purok 2']);
+        $household = Household::factory()->create(['purok_id' => Purok::factory()->create(['name' => 'Purok 1'])->id]);
+        Household::factory()->create(['purok_id' => Purok::factory()->create(['name' => 'Purok 2'])->id]);
         Resident::factory()->count(3)->for($household)->create();
 
         $this->actingAs($user)->get(route('home'))

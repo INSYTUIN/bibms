@@ -1,65 +1,81 @@
-@extends('layouts.app')
+@extends('layouts.auth')
+
+@section('title', 'Reset password')
 
 @section('content')
-<div class="container">
-    <div class="row justify-content-center">
-        <div class="col-md-8">
-            <div class="card">
-                <div class="card-header">{{ __('Reset Password') }}</div>
+    <div class="auth-form-wrap">
+        <span class="auth-access-label"><x-bibms-icon name="lock" /> Account recovery</span>
+        <header class="auth-form-heading">
+            <p class="dash-eyebrow">Your barangay workspace</p>
+            <h1>A fresh start<span>.</span></h1>
+            <p>Choose a new password for your barangay account and confirm it below.</p>
+        </header>
 
-                <div class="card-body">
-                    <form method="POST" action="{{ route('password.update') }}">
-                        @csrf
+        <form method="POST" action="{{ route('password.update') }}" class="auth-form">
+            @csrf
+            <input type="hidden" name="token" value="{{ $token }}">
 
-                        <input type="hidden" name="token" value="{{ $token }}">
-
-                        <div class="row mb-3">
-                            <label for="email" class="col-md-4 col-form-label text-md-end">{{ __('Email Address') }}</label>
-
-                            <div class="col-md-6">
-                                <input id="email" type="email" class="form-control @error('email') is-invalid @enderror" name="email" value="{{ $email ?? old('email') }}" required autocomplete="email" autofocus>
-
-                                @error('email')
-                                    <span class="invalid-feedback" role="alert">
-                                        <strong>{{ $message }}</strong>
-                                    </span>
-                                @enderror
-                            </div>
-                        </div>
-
-                        <div class="row mb-3">
-                            <label for="password" class="col-md-4 col-form-label text-md-end">{{ __('Password') }}</label>
-
-                            <div class="col-md-6">
-                                <input id="password" type="password" class="form-control @error('password') is-invalid @enderror" name="password" required autocomplete="new-password">
-
-                                @error('password')
-                                    <span class="invalid-feedback" role="alert">
-                                        <strong>{{ $message }}</strong>
-                                    </span>
-                                @enderror
-                            </div>
-                        </div>
-
-                        <div class="row mb-3">
-                            <label for="password-confirm" class="col-md-4 col-form-label text-md-end">{{ __('Confirm Password') }}</label>
-
-                            <div class="col-md-6">
-                                <input id="password-confirm" type="password" class="form-control" name="password_confirmation" required autocomplete="new-password">
-                            </div>
-                        </div>
-
-                        <div class="row mb-0">
-                            <div class="col-md-6 offset-md-4">
-                                <button type="submit" class="btn btn-primary">
-                                    {{ __('Reset Password') }}
-                                </button>
-                            </div>
-                        </div>
-                    </form>
+            <div class="auth-field">
+                <label for="email">Email address</label>
+                <div class="auth-input-wrap">
+                    <span class="auth-input-icon"><x-bibms-icon name="mail" /></span>
+                    <input id="email" type="email" name="email" value="{{ old('email', $email ?? '') }}"
+                           @class(['auth-input', 'is-invalid' => $errors->has('email')])
+                           placeholder="you@example.com" required autocomplete="email" autofocus
+                           aria-invalid="{{ $errors->has('email') ? 'true' : 'false' }}"
+                           @if ($errors->has('email')) aria-describedby="email-error" @endif>
                 </div>
+                @error('email')<p class="auth-field-error" id="email-error" role="alert">{{ $message }}</p>@enderror
             </div>
+
+            <div class="auth-field">
+                <label for="password">New password</label>
+                <div class="auth-input-wrap">
+                    <span class="auth-input-icon"><x-bibms-icon name="lock" /></span>
+                    <input id="password" type="password" name="password"
+                           @class(['auth-input', 'auth-password-input', 'is-invalid' => $errors->has('password')])
+                           placeholder="Enter a new password" required autocomplete="new-password"
+                           aria-invalid="{{ $errors->has('password') ? 'true' : 'false' }}"
+                           @if ($errors->has('password')) aria-describedby="password-error" @endif>
+                    <button class="auth-password-toggle" type="button" data-password-toggle data-password-label="new password"
+                            aria-label="Show new password" aria-controls="password" aria-pressed="false" hidden>
+                        <span data-password-show><x-bibms-icon name="eye" /></span>
+                        <span data-password-hide hidden><x-bibms-icon name="eye-off" /></span>
+                    </button>
+                </div>
+                @error('password')<p class="auth-field-error" id="password-error" role="alert">{{ $message }}</p>@enderror
+            </div>
+
+            <div class="auth-field">
+                <label for="password-confirm">Confirm new password</label>
+                <div class="auth-input-wrap">
+                    <span class="auth-input-icon"><x-bibms-icon name="lock" /></span>
+                    <input id="password-confirm" type="password" name="password_confirmation"
+                           @class(['auth-input', 'auth-password-input', 'is-invalid' => $errors->has('password_confirmation')])
+                           placeholder="Repeat your new password" required autocomplete="new-password"
+                           aria-invalid="{{ $errors->has('password_confirmation') ? 'true' : 'false' }}"
+                           @if ($errors->has('password_confirmation')) aria-describedby="password-confirm-error" @endif>
+                    <button class="auth-password-toggle" type="button" data-password-toggle data-password-label="password confirmation"
+                            aria-label="Show password confirmation" aria-controls="password-confirm" aria-pressed="false" hidden>
+                        <span data-password-show><x-bibms-icon name="eye" /></span>
+                        <span data-password-hide hidden><x-bibms-icon name="eye-off" /></span>
+                    </button>
+                </div>
+                @error('password_confirmation')<p class="auth-field-error" id="password-confirm-error" role="alert">{{ $message }}</p>@enderror
+            </div>
+
+            <div class="auth-form-options">
+                <a class="auth-text-link" href="{{ route('login') }}">Back to sign in</a>
+            </div>
+            <button type="submit" class="dash-button dash-button-primary auth-submit">
+                Reset password <x-bibms-icon name="arrow-right" />
+            </button>
+        </form>
+
+        <div class="auth-account-help">
+            <span class="auth-help-icon"><x-bibms-icon name="help" /></span>
+            <p><strong>Link expired?</strong><br><a class="auth-text-link" href="{{ route('password.request') }}">Request a new reset link</a> and use the most recent email.</p>
         </div>
+        <p class="auth-form-footnote"><span></span> Working together for Barangay Balutakay.</p>
     </div>
-</div>
 @endsection

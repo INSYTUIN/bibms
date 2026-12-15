@@ -1,0 +1,51 @@
+.purok-directory {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+    gap: 18px;
+}
+.purok-card { display: flex; flex-direction: column; gap: 16px; overflow-wrap: anywhere; }
+.purok-card .dash-icon-tile { width: 42px; height: 42px; flex-shrink: 0; }
+.purok-card h2 { margin: 3px 0 0; font-size: 1.2rem; font-weight: 650; }
+.purok-card .dash-panel-link { gap: 8px; margin: 0; padding: 0; border: 0; color: var(--dash-green) !important; font-size: .85rem; }
+.purok-totals, .purok-details { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: auto 0 0; }
+.purok-totals { padding: 15px 0; border-block: 1px solid var(--dash-border); }
+.purok-details { grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr)); overflow-wrap: anywhere; }
+.purok-totals dt, .purok-details dt, .registry-id { color: var(--dash-muted); font-size: .8rem; font-weight: 500; }
+.purok-totals dd, .purok-details dd { margin: 3px 0 0; font-weight: 600; }
+.purok-totals dd { font-size: 1.25rem; }
+.registry-id { display: block; margin-top: 4px; letter-spacing: .025em; }
+.dash-panel.dash-register-panel { padding: 0; }
+.household-list > :not(caption) > * > * { vertical-align: middle; padding: 12px 16px; }
+.household-list tbody th { color: var(--dash-text); font-variant-numeric: tabular-nums; }
+.household-list tbody th.household-review { white-space: normal; color: #85510b; overflow-wrap: anywhere; }
+.household-list td { min-width: 0; }
+.household-list .household-actions, .household-list .household-count { text-align: center; width: 1%; font-variant-numeric: tabular-nums; }
+.household-list tbody tr:hover > * { background: #f6faf7; }
+.registry-icon {
+    display: inline-grid; place-items: center; width: 40px; height: 40px;
+    color: var(--dash-green) !important; background: #edf5ef; border-radius: 9px;
+    border: 1px solid transparent; vertical-align: middle;
+}
+.registry-icon svg { width: 19px; height: 19px; }
+.registry-icon-add { background: var(--dash-surface); border-color: #cfdfd3; }
+.registry-icon:hover, .registry-icon:focus-visible { background: var(--dash-green); color: white !important; }
+.registry-icon:focus-visible { outline: 2px solid var(--dash-green); outline-offset: 2px; }
+@media (max-width: 800px) {
+    .household-list, .household-list tbody { display: block; }
+    .household-list thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .household-list tbody tr {
+        display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+        padding: 15px 18px; gap: 9px; border-bottom: 1px solid var(--dash-border);
+    }
+    .household-list tbody tr:last-child { border-bottom: none; }
+    .household-list tbody tr > * { border: none; background: transparent; padding: 0; }
+    .household-list tbody th { grid-row: 1; grid-column: 1; font-size: 1rem; white-space: normal; overflow-wrap: anywhere; }
+    .household-list tbody .household-actions { grid-column: 2; grid-row: 1; width: auto; }
+    .household-list tbody td[data-label] {
+        display: flex; grid-column: 1 / -1; justify-content: space-between;
+        align-items: baseline; text-align: right; gap: 12px; width: auto;
+    }
+    .household-list td[data-label]::before { content: attr(data-label); color: var(--dash-muted); font-size: .8rem; flex-shrink: 0; }
+    .household-list td[data-delete-for] { grid-column: 1 / -1; }
+    .registry-icon { width: 44px; height: 44px; }
+}

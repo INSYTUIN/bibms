@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Household;
+use App\Models\Purok;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -49,7 +50,7 @@ class HouseholdTest extends TestCase
             ->assertOk()
             ->assertSeeText('0 households registered')
             ->assertSeeText('No households recorded yet.')
-            ->assertSee('href="'.route('households.create').'"', false);
+            ->assertSee('href="'.route('puroks.create').'"', false);
     }
 
     public function test_an_out_of_range_page_links_back_to_existing_records(): void
@@ -68,10 +69,12 @@ class HouseholdTest extends TestCase
     {
         $user = User::factory()->make(['role' => 'admin']);
 
+        Purok::factory()->create();
         $this->actingAs($user)->get(route('households.create'))
             ->assertOk()
-            ->assertSeeText('All fields are required except the contact number.')
+            ->assertSeeText('All fields are required.')
             ->assertSeeText('Save household')
+            ->assertDontSee('name="contact_phone"', false)
             ->assertSee('action="'.route('households.store').'"', false)
             ->assertSee('href="'.route('households.index').'"', false);
     }
@@ -79,28 +82,32 @@ class HouseholdTest extends TestCase
     public function test_admins_can_save_a_household_without_a_contact_number(): void
     {
         $user = User::factory()->make(['role' => 'admin']);
-        $payload = ['household_no' => 'HH-0001', 'purok' => 'Purok 1', 'address' => 'Balutakay'];
+        $purok = Purok::factory()->create();
+        $payload = ['household_no' => 'HH-0001', 'purok_id' => $purok->id, 'survey_date' => '2026-01-15'];
 
         $this->actingAs($user)->post(route('households.store'), $payload)
-            ->assertRedirectToRoute('households.index')
+            ->assertRedirectToRoute('households.show', Household::sole())
             ->assertSessionHas('success', 'Household added successfully.');
 
-        $this->assertDatabaseHas('households', [...$payload, 'contact_phone' => null]);
+        $this->assertDatabaseHas('households', ['household_no' => 'HH-0001', 'purok_id' => $purok->id, 'contact_phone' => null]);
+        $this->assertSame('2026-01-15', Household::query()->sole()->survey_date->format('Y-m-d'));
         $this->assertDatabaseCount('households', 1);
     }
 
-    public function test_a_saved_household_keeps_its_contact_number(): void
+    public function test_household_creation_ignores_the_old_contact_number_field(): void
     {
         $user = User::factory()->make(['role' => 'admin']);
+        $purok = Purok::factory()->create();
         $payload = [
-            'household_no' => 'HH-0001', 'purok' => 'Purok 1',
-            'address' => 'Balutakay', 'contact_phone' => '09171234567',
+            'household_no' => 'HH-0001', 'purok_id' => $purok->id,
+            'survey_date' => '2026-01-15', 'contact_phone' => '09171234567',
         ];
 
         $this->actingAs($user)->post(route('households.store'), $payload)
-            ->assertRedirectToRoute('households.index');
+            ->assertRedirectToRoute('households.show', Household::sole());
 
-        $this->assertDatabaseHas('households', $payload);
+        $this->assertDatabaseHas('households', ['household_no' => 'HH-0001', 'purok_id' => $purok->id, 'contact_phone' => null]);
+        $this->assertSame('2026-01-15', Household::query()->sole()->survey_date->format('Y-m-d'));
     }
 
     public function test_required_fields_are_validated_before_saving(): void
@@ -110,9 +117,9 @@ class HouseholdTest extends TestCase
         $this->actingAs($user)->from(route('households.create'))->post(route('households.store'), [])
             ->assertRedirectToRoute('households.create')
             ->assertSessionHasErrors([
-                'household_no' => 'The household no field is required.',
-                'purok' => 'The purok field is required.',
-                'address' => 'The address field is required.',
+                'household_no' => 'The house number field is required.',
+                'purok_id' => 'The purok field is required.',
+                'survey_date' => 'The survey date field is required.',
             ]);
 
         $this->assertDatabaseCount('households', 0);
@@ -121,21 +128,22 @@ class HouseholdTest extends TestCase
     public function test_duplicate_household_numbers_are_rejected_without_overwriting_records(): void
     {
         $user = User::factory()->make(['role' => 'admin']);
-        $household = Household::factory()->create(['household_no' => 'HH-0001', 'address' => 'Original address']);
+        $household = Household::factory()->create(['household_no' => 'HH-0001', 'survey_date' => '2026-01-01']);
 
         $this->actingAs($user)->from(route('households.create'))->post(route('households.store'), [
-            'household_no' => 'HH-0001', 'purok' => 'Purok 2', 'address' => 'Different address',
+            'household_no' => 'HH-0001', 'purok_id' => Purok::factory()->create(['name' => 'Purok 2'])->id, 'survey_date' => '2026-01-02',
         ])->assertRedirectToRoute('households.create')
-            ->assertSessionHasErrors(['household_no' => 'The household no has already been taken.']);
+            ->assertSessionHasErrors(['household_no' => Household::DUPLICATE_NUMBER]);
 
         $this->assertDatabaseCount('households', 1);
-        $this->assertSame('Original address', $household->fresh()->address);
+        $this->assertSame('2026-01-01', $household->fresh()->survey_date->format('Y-m-d'));
     }
 
     public function test_validation_errors_preserve_input_and_explain_which_fields_need_attention(): void
     {
         $user = User::factory()->make(['role' => 'admin']);
 
+        Purok::factory()->create();
         $this->actingAs($user)->followingRedirects()
             ->from(route('households.create'))->post(route('households.store'), ['household_no' => 'HH-0099'])
             ->assertOk()
@@ -150,9 +158,10 @@ class HouseholdTest extends TestCase
         $user = User::factory()->make(['role' => 'admin']);
         $details = [
             'household_no' => '<b>HH-1</b>', 'purok' => '<b>Purok</b>',
-            'address' => '<script>alert(1)</script>', 'contact_phone' => '<b>0917</b>',
         ];
-        Household::factory()->create($details);
+        Household::factory()->for(Purok::factory()->create(['name' => $details['purok']]))->createQuietly([
+            'household_no' => $details['household_no'],
+        ]);
 
         $response = $this->actingAs($user)->get(route('households.index'));
 

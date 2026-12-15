@@ -4,9 +4,9 @@
 @section('content')
     <section class="dash-page-heading" aria-labelledby="resident-profile-title">
         <div>
-            <p class="dash-eyebrow">Resident #{{ $resident->id }}</p>
+            <p class="dash-eyebrow">Resident ID · {{ $resident->reference }}</p>
             <h1 id="resident-profile-title">{{ $resident->full_name }}</h1>
-            <p class="dash-page-description">{{ $resident->household->household_no }} · {{ $resident->household->purok }}</p>
+            <p class="dash-page-description">{{ $resident->household->number_label }} · {{ $resident->household->purok->name }}</p>
         </div>
         @can('manage-residents')<a class="dash-button dash-button-primary" href="{{ route('residents.edit', $resident) }}">Edit resident</a>@endcan
     </section>
@@ -33,10 +33,10 @@
         <section class="dash-panel" aria-labelledby="resident-household-title">
             <div class="dash-panel-heading"><h2 id="resident-household-title">Household details</h2></div>
             <dl class="dash-profile-details">
-                <div><dt>Household number</dt><dd><a class="dash-record-link" href="{{ route('households.show', $resident->household) }}">{{ $resident->household->household_no }}</a></dd></div>
-                <div><dt>Purok / Sitio</dt><dd>{{ $resident->household->purok }}</dd></div>
-                <div><dt>Address</dt><dd>{{ $resident->household->address }}</dd></div>
-                <div><dt>Household contact</dt><dd>{{ $resident->household->contact_phone ?? 'Not provided' }}</dd></div>
+                <div><dt>Household number</dt><dd>{{ $resident->household->number_label }}</dd></div>
+                <div><dt>Purok</dt><dd><a class="dash-record-link" href="{{ route('puroks.show', $resident->household->purok) }}">{{ $resident->household->purok->name }} · {{ $resident->household->purok->reference }}</a></dd></div>
+                <div><dt>Barangay</dt><dd>Balutakay</dd></div>
+                <div><dt>Househead</dt><dd>{{ $resident->household->househead?->full_name ?? 'Unassigned' }}</dd></div>
             </dl>
             <a class="dash-panel-link" href="{{ route('households.show', $resident->household) }}">View household profile and members <x-bibms-icon name="arrow-right" /></a>
         </section>
@@ -51,7 +51,7 @@
         <section class="dash-panel mt-4"><div class="dash-panel-heading"><h2>Resident portal account</h2></div>
             <p>{{ $resident->account ? $resident->account->email.' · '.($resident->account->role === 'resident' ? 'Active' : 'Suspended') : 'This resident does not have a portal login yet.' }}</p>
             @if ($resident->account)<x-delete-single type="users" :id="$resident->account->id" label="resident login account" />@endif
-            <a class="dash-button dash-button-primary" href="{{ route('residents.account.edit', $resident) }}">{{ $resident->account ? 'Manage resident login' : 'Create resident login' }}</a>
+            <a class="dash-button dash-button-primary" href="{{ route('residents.account.edit', $resident) }}">{{ $resident->account ? 'Manage resident login' : 'Set up portal access' }}</a>
         </section>
     @endcan
     <a class="dash-button dash-button-secondary mt-4" href="{{ route('residents.index') }}">Back to resident register</a>

@@ -96,15 +96,17 @@ class ActivityTest extends TestCase
     {
         $this->travelTo(Carbon::parse('2020-03-01 23:59:30', 'Asia/Manila'));
         $admin = User::factory()->create(['role' => 'admin']);
-        $this->actingAs($admin)->get(route('activities.create'))->assertOk()->assertSeeText('Date and time (Manila)');
+        $this->actingAs($admin)->get(route('activities.create'))->assertOk()->assertSeeText(['Date and time (Manila)', 'Ideal headcount']);
 
         $this->post(route('activities.store'), $this->activityData() + [
+            'ideal_headcount' => 30,
             'created_by' => 99999, 'deleted_by' => 99999, 'deleted_at' => '2020-01-01',
         ])->assertRedirectToRoute('activities.index')->assertSessionHas('success', 'Activity added to the community schedule.');
 
         $activity = Activity::query()->sole();
         $this->assertSame('2020-03-01 16:00:00', $activity->starts_at->format('Y-m-d H:i:s'));
         $this->assertSame($admin->id, $activity->created_by);
+        $this->assertSame(30, $activity->ideal_headcount);
         $this->assertNull($activity->deleted_by);
         $this->assertNull($activity->deleted_at);
         $this->get(route('activities.index'))->assertOk()->assertSeeText(['Community assembly', 'Mar 2, 2020', '12:00 AM', 'Bring your questions.'])
@@ -211,6 +213,8 @@ class ActivityTest extends TestCase
             'wrong date format' => ['starts_at', 'tomorrow'], 'past date' => ['starts_at', '2020-03-01T23:58'],
             'location missing' => ['location', ''], 'location too long' => ['location', str_repeat('x', 256)],
             'description too long' => ['description', str_repeat('x', 3001)], 'description array' => ['description', ['text']],
+            'zero headcount' => ['ideal_headcount', 0], 'negative headcount' => ['ideal_headcount', -1],
+            'fractional headcount' => ['ideal_headcount', '1.5'], 'oversized headcount' => ['ideal_headcount', '4294967296'],
         ];
     }
 
@@ -232,7 +236,9 @@ class ActivityTest extends TestCase
 
         $this->post(route('activities.store'), $data)->assertRedirectToRoute('activities.index');
 
-        $this->assertNull(Activity::query()->sole()->description);
+        $activity = Activity::query()->sole();
+        $this->assertNull($activity->description);
+        $this->assertNull($activity->ideal_headcount);
         $this->get(route('activities.index', ['period' => 'invalid']))->assertSessionHasErrors('period');
     }
 

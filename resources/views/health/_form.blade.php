@@ -11,7 +11,7 @@
                 aria-invalid="{{ $errors->has('resident_id') ? 'true' : 'false' }}" @if ($errors->has('resident_id')) aria-describedby="resident-error" @endif>
             <option value="">Select a resident</option>
             @foreach ($residents as $resident)
-                <option value="{{ $resident->id }}" @selected((string) old('resident_id', $record->resident_id) === (string) $resident->id)>{{ $resident->full_name }} · {{ $resident->household->household_no }} · #{{ $resident->id }}</option>
+                <option value="{{ $resident->id }}" @selected((string) old('resident_id', $record->resident_id) === (string) $resident->id)>{{ $resident->full_name }} · {{ $resident->household->number_label }} · {{ $resident->reference }}</option>
             @endforeach
         </select>
         @error('resident_id')<div class="invalid-feedback" id="resident-error">{{ $message }}</div>@enderror

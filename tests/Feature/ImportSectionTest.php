@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\ImportRecords;
 use App\Models\DataImport;
 use App\Models\Household;
+use App\Models\Purok;
 use App\Models\Resident;
 use App\Models\User;
 use DOMDocument;
@@ -76,7 +77,7 @@ class ImportSectionTest extends TestCase
         $this->assertDatabaseCount($table, $before + 1);
         $this->assertDatabaseCount('data_import_items', 1);
         $this->assertDatabaseHas($table, match ($type) {
-            'households' => ['household_no' => 'HH-SECTION'],
+            'households' => ['household_no' => 'HH-0048'],
             'residents' => ['first_name' => 'Maria', 'last_name' => 'Santos'],
             'emergency' => ['title' => 'Community flood report', 'status' => 'open'],
             'health' => ['resident_id' => (int) $values['resident_id'], 'service_type' => 'consultation'],
@@ -101,7 +102,7 @@ class ImportSectionTest extends TestCase
     private function values(string $type): array
     {
         return match ($type) {
-            'households' => ['household_no' => 'HH-SECTION', 'purok' => 'Purok 1', 'address' => 'Balutakay'],
+            'households' => ['household_no' => 'HH-0048', 'purok' => Purok::factory()->create()->reference, 'survey_date' => '2026-01-15'],
             'residents' => ['household_no' => Household::factory()->create()->household_no, 'first_name' => 'Maria', 'last_name' => 'Santos'],
             'emergency' => [
                 'title' => 'Community flood report', 'category' => 'flood', 'priority' => 'high', 'location' => 'Purok 1',

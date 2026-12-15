@@ -6,6 +6,8 @@ use App\Messaging;
 use App\Models\EmergencyIncident;
 use App\Models\Household;
 use App\Models\User;
+use App\RecordDateRange;
+use App\RecordOrder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,10 +21,18 @@ class EmergencyIncidentController extends Controller
 {
     public function index(Request $request): View
     {
+        $order = new RecordOrder([
+            'newest' => ['Most recently reported', ['reported_at' => 'desc', 'id' => 'desc']],
+            'oldest' => ['Oldest reported first', ['reported_at' => 'asc', 'id' => 'asc']],
+            'title' => ['Title A–Z', ['title' => 'asc', 'id' => 'asc']],
+        ]);
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:150'],
             'status' => ['nullable', Rule::in(array_keys(EmergencyIncident::STATUS_LABELS))],
             'priority' => ['nullable', Rule::in(array_keys(EmergencyIncident::PRIORITY_LABELS))],
+            'category' => ['nullable', Rule::in(array_keys(EmergencyIncident::CATEGORY_LABELS))],
+            'sort' => ['nullable', $order->rule()],
+            ...RecordDateRange::rules($request),
         ]);
         $search = trim($filters['q'] ?? '');
         $status = $filters['status'] ?? null;
@@ -45,17 +55,21 @@ class EmergencyIncidentController extends Controller
                 }
             });
         }
-        $incidents = $query->orderByDesc('reported_at')->orderByDesc('id')->paginate(10)->withQueryString();
+        if (isset($filters['category'])) {
+            $query->where('category', $filters['category']);
+        }
+        RecordDateRange::apply($query, 'reported_at', $filters, utcTimestamp: true);
+        $incidents = $order->apply($query, $filters['sort'] ?? null)->paginate(10)->withQueryString();
         $statusCounts = EmergencyIncident::query()->select('status')->selectRaw('COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
 
-        return view('emergency.index', compact('incidents', 'search', 'status', 'priority', 'statusCounts'));
+        return view('emergency.index', compact('incidents', 'search', 'status', 'priority', 'statusCounts', 'filters', 'order'));
     }
 
     public function create(): View
     {
         return view('emergency.create', [
             'incident' => new EmergencyIncident(['reported_at' => now()]),
-            'households' => Household::query()->orderBy('household_no')->get(['id', 'household_no', 'purok']),
+            'households' => Household::query()->with('purok:id,name')->byHouseNumber()->get(['id', 'household_no', 'legacy_household_no', 'purok_id']),
         ]);
     }
 
@@ -79,7 +93,7 @@ class EmergencyIncidentController extends Controller
 
     public function show(EmergencyIncident $incident, Messaging $messaging): View
     {
-        $incident->load(['household', 'recordedBy']);
+        $incident->load(['household.purok', 'recordedBy']);
         $updates = $incident->updates()->with('user')->latest('id')->paginate(10);
         $messageRecipient = User::query()->find($incident->reporter_user_id);
         $messageRecipient = $messageRecipient && $messaging->canContact(auth()->user(), $messageRecipient) ? $messageRecipient : null;
@@ -91,7 +105,7 @@ class EmergencyIncidentController extends Controller
     {
         return view('emergency.edit', [
             'incident' => $incident,
-            'households' => Household::query()->orderBy('household_no')->get(['id', 'household_no', 'purok']),
+            'households' => Household::query()->with('purok:id,name')->byHouseNumber()->get(['id', 'household_no', 'legacy_household_no', 'purok_id']),
         ]);
     }
 

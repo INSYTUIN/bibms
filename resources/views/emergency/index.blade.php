@@ -26,19 +26,13 @@
             <label class="form-label" for="incident-search">Search incidents</label>
             <input class="form-control" id="incident-search" name="q" type="search" maxlength="150" value="{{ $search }}" placeholder="Reference, title, location, or household">
         </div>
-        @foreach (['status' => ['Status', \App\Models\EmergencyIncident::STATUS_LABELS], 'priority' => ['Priority', \App\Models\EmergencyIncident::PRIORITY_LABELS]] as $field => [$label, $options])
-            <div>
-                <label class="form-label" for="{{ $field }}-filter">{{ $label }}</label>
-                <select class="form-select" id="{{ $field }}-filter" name="{{ $field }}">
-                    <option value="">All {{ $field === 'status' ? 'statuses' : 'priorities' }}</option>
-                    @foreach ($options as $value => $option)
-                        <option value="{{ $value }}" @selected(($field === 'status' ? $status : $priority) === $value)>{{ $option }}</option>
-                    @endforeach
-                </select>
-            </div>
-        @endforeach
+        <x-record-filter-select name="status" label="Status" :options="\App\Models\EmergencyIncident::STATUS_LABELS" :selected="$status" placeholder="All statuses" />
+        <x-record-filter-select name="priority" label="Priority" :options="\App\Models\EmergencyIncident::PRIORITY_LABELS" :selected="$priority" placeholder="All priorities" />
+        <x-record-filter-select name="category" label="Category" :options="\App\Models\EmergencyIncident::CATEGORY_LABELS" :selected="$filters['category'] ?? null" placeholder="All categories" />
+        <x-record-date-filters :$filters label="Reported" />
+        <x-record-filter-select name="sort" label="Sort by" :options="$order->labels()" :selected="$filters['sort'] ?? null" />
         <button class="dash-button dash-button-primary" type="submit">Search</button>
-        @if ($search !== '' || $status || $priority)<a class="dash-button dash-button-secondary" href="{{ route('emergency.index') }}">Clear filters</a>@endif
+        @if (array_filter($filters, 'filled'))<a class="dash-button dash-button-secondary" href="{{ route('emergency.index') }}">Clear filters</a>@endif
     </form>
     <x-delete-selection type="emergency" />
     <section class="dash-panel dash-register-panel" aria-label="Incident records">
@@ -68,7 +62,7 @@
         @else
             <div class="dash-empty-state">
                 <span class="dash-empty-icon"><x-bibms-icon name="shield" /></span>
-                <h2>{{ $search !== '' || $status || $priority || $incidents->currentPage() > 1 ? 'No matching incidents.' : 'No incidents recorded yet.' }}</h2>
+                <h2>{{ array_filter($filters, 'filled') || $incidents->currentPage() > 1 ? 'No matching incidents.' : 'No incidents recorded yet.' }}</h2>
                 <p>Use Record incident to add a report, or adjust the search filters.</p>
             </div>
         @endif

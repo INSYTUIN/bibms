@@ -13,7 +13,7 @@
     <script src="{{ asset('js/bibms-login.js') }}" defer></script>
 </head>
 <body class="bibms-dashboard bibms-auth">
-    <a class="dash-skip-link" href="#sign-in">Skip to sign in</a>
+    <a class="dash-skip-link" href="#sign-in">Skip to form</a>
     <div class="auth-page">
         <div class="auth-shell">
             <aside class="auth-story" aria-label="Barangay Balutakay workspace">

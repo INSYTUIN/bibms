@@ -10,6 +10,7 @@ use App\Models\EmergencyIncident;
 use App\Models\FinanceTransaction;
 use App\Models\HealthRecord;
 use App\Models\Household;
+use App\Models\Purok;
 use App\Models\Resident;
 use App\Models\User;
 use Illuminate\Database\QueryException;
@@ -49,23 +50,25 @@ class DataImportTest extends TestCase
 
     private function household(array $overrides = []): array
     {
-        return array_replace(['household_no' => 'HH-IMPORT-1', 'purok' => 'Purok 1', 'address' => 'Balutakay', 'contact_phone' => '09123456789'], $overrides);
+        Purok::firstOrCreate(['name' => 'Purok 1']);
+
+        return array_replace(['household_no' => 'HH-0001', 'purok' => 'Purok 1', 'survey_date' => '2026-01-15'], $overrides);
     }
 
     public function test_admin_can_preview_then_register_all_households_once(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $this->actingAs($admin);
-        $import = $this->stage('households', [$this->household(), $this->household(['household_no' => 'HH-IMPORT-2'])]);
+        $import = $this->stage('households', [$this->household(), $this->household(['household_no' => 'HH-0002'])]);
         $this->assertDatabaseCount('households', 0);
         $this->assertSame('ready', $import->status);
-        $this->assertStringNotContainsString('09123456789', $import->getRawOriginal('payload'));
+        $this->assertStringNotContainsString('HH-0001', $import->getRawOriginal('payload'));
         $this->assertArrayNotHasKey('payload', $import->toArray());
         $this->get(route('imports.show', $import))->assertOk()->assertSee('Confirm and register 2 rows');
         $this->post(route('imports.confirm', $import), ['payload' => [], 'user_id' => 999])->assertSessionHasNoErrors();
         $this->assertDatabaseCount('households', 2);
         $this->assertDatabaseCount('data_import_items', 2);
-        $this->assertSame('09123456789', Household::query()->first()->contact_phone);
+        $this->assertNull(Household::query()->first()->contact_phone);
         $this->assertSame('completed', $import->refresh()->status);
         $this->assertSame([], $import->payload);
         $this->post(route('imports.confirm', $import))->assertSessionHasNoErrors();
@@ -74,10 +77,70 @@ class DataImportTest extends TestCase
         $this->get(route('imports.show', $import))->assertOk()->assertSee('All 2 rows were registered');
     }
 
+    public function test_household_upload_requires_an_existing_purok_and_rechecks_its_identity_on_confirmation(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $row = $this->household(['household_no' => '42', 'purok' => 'Riverside']);
+        $missing = $this->stage('households', [$row]);
+        $this->assertSame('invalid', $missing->status);
+        $this->assertStringContainsString('Unknown purok', $missing->errors[0]['message']);
+        $first = Purok::factory()->create(['name' => 'Riverside']);
+        $preview = $this->stage('households', [$row]);
+        $this->assertSame('ready', $preview->status);
+        $first->update(['name' => 'West']);
+        Purok::factory()->create(['name' => 'Riverside']);
+        $this->post(route('imports.confirm', $preview))->assertRedirectToRoute('imports.show', $preview);
+        $this->assertSame('invalid', $preview->refresh()->status);
+        $this->assertStringContainsString('changed after preview', $preview->errors[0]['message']);
+        $this->assertDatabaseCount('households', 0);
+    }
+
+    public function test_household_number_corrections_release_the_old_number_but_stop_a_stale_resident_import(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $row = $this->household(['household_no' => '42']);
+        $initial = $this->stage('households', [$row]);
+        $this->post(route('imports.confirm', $initial))->assertSessionHasNoErrors();
+        $household = Household::sole();
+        $this->assertSame('HH-0042', $household->household_no);
+        $preview = $this->stage('residents', [['household_no' => '0042', 'first_name' => 'Ana', 'last_name' => 'Cruz']]);
+        $this->assertSame('ready', $preview->status);
+
+        $this->put(route('households.update', $household), [
+            'purok_id' => $household->purok_id, 'household_no' => 49, 'survey_date' => '2026-01-03',
+        ])->assertSessionHasNoErrors();
+        $other = Purok::factory()->create();
+        $replacement = $this->stage('households', [array_replace($row, ['purok' => $other->reference])]);
+        $this->assertSame('ready', $replacement->status);
+        $this->post(route('imports.confirm', $replacement))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('households', ['purok_id' => $other->id, 'household_no' => 'HH-0042']);
+        $this->post(route('imports.confirm', $preview))->assertRedirectToRoute('imports.show', $preview);
+        $this->assertSame('invalid', $preview->refresh()->status);
+        $this->assertDatabaseCount('residents', 0);
+    }
+
+    public function test_import_recognizes_a_registered_resident_id_and_rejects_duplicate_names_in_their_household(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $person = Resident::factory()->create([
+            'first_name' => 'Maria', 'last_name' => 'Santos', 'middle_name' => null, 'suffix' => null, 'birth_date' => null,
+        ]);
+        $preview = $this->stage('residents', [[
+            'first_name' => 'MARIA', 'last_name' => 'santos', 'household_no' => $person->household->household_no,
+        ]]);
+        $this->assertSame('invalid', $preview->status);
+        $health = $this->stage('health', [[
+            'resident_id' => $person->reference, 'service_type' => 'consultation',
+            'visited_on' => '2026-02-12', 'visit_notes' => 'Routine visit',
+        ]]);
+        $this->post(route('imports.confirm', $health))->assertSessionHasNoErrors();
+        $this->assertSame($person->id, HealthRecord::sole()->resident_id);
+    }
+
     public function test_one_bad_row_blocks_the_entire_file_and_reports_the_row(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'admin']));
-        $import = $this->stage('households', [$this->household(), $this->household(['household_no' => 'OTHER', 'address' => ''])]);
+        $import = $this->stage('households', [$this->household(), $this->household(['household_no' => 'HH-0004', 'survey_date' => ''])]);
         $this->assertSame('invalid', $import->status);
         $this->get(route('imports.show', $import))->assertOk()->assertSee('Row 3:')->assertDontSee('Confirm and register');
         $this->post(route('imports.confirm', $import));
@@ -87,7 +150,7 @@ class DataImportTest extends TestCase
     public function test_duplicate_natural_keys_with_different_values_are_rejected_before_confirmation(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'admin']));
-        $import = $this->stage('households', [$this->household(), $this->household(['household_no' => 'hh-import-1', 'address' => 'Changed'])]);
+        $import = $this->stage('households', [$this->household(), $this->household(['household_no' => '0001', 'survey_date' => '2026-01-16'])]);
         $this->assertSame('invalid', $import->status);
         $this->assertSame(3, $import->errors[0]['line']);
         $this->assertDatabaseCount('households', 0);
@@ -96,11 +159,11 @@ class DataImportTest extends TestCase
     public function test_data_changes_after_preview_are_revalidated_without_partial_inserts(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'admin']));
-        $import = $this->stage('households', [$this->household(), $this->household(['household_no' => 'SECOND'])]);
-        Household::factory()->create(['household_no' => 'SECOND']);
+        $import = $this->stage('households', [$this->household(), $this->household(['household_no' => 'HH-0003'])]);
+        Household::factory()->create(['household_no' => 'HH-0003']);
         $this->post(route('imports.confirm', $import));
         $this->assertSame('invalid', $import->refresh()->status);
-        $this->assertDatabaseMissing('households', ['household_no' => 'HH-IMPORT-1']);
+        $this->assertDatabaseMissing('households', ['household_no' => 'HH-0001']);
         $this->assertDatabaseCount('data_import_items', 0);
     }
 
@@ -217,11 +280,11 @@ class DataImportTest extends TestCase
     public function test_database_failure_rolls_back_every_row_and_keeps_the_preview_retryable(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'admin']));
-        $import = $this->stage('households', [$this->household(), $this->household(['household_no' => 'SECOND'])]);
+        $import = $this->stage('households', [$this->household(), $this->household(['household_no' => 'HH-0003'])]);
         $dispatcher = Household::getEventDispatcher();
         Household::setEventDispatcher(clone $dispatcher);
         Household::creating(function (Household $household): void {
-            if ($household->household_no === 'SECOND') {
+            if ($household->household_no === 'HH-0003') {
                 throw new QueryException('sqlite', 'insert into households', [], new \RuntimeException('Simulated database failure'));
             }
         });
@@ -249,6 +312,7 @@ class DataImportTest extends TestCase
         $this->post(route('imports.confirm', $import));
         $resident = Resident::query()->sole();
         $this->assertSame($household->id, $resident->household_id);
+        $this->assertSame($resident->id, $household->househead()->sole()->id);
         $this->assertSame('2000-01-15', $resident->birth_date->toDateString());
         $this->assertDatabaseCount('users', 1);
     }
@@ -257,8 +321,8 @@ class DataImportTest extends TestCase
     {
         $this->actingAs(User::factory()->create(['role' => 'admin']));
         $import = $this->stage('residents', [
-            ['household_no' => 'UNKNOWN', 'first_name' => 'Juan', 'last_name' => 'Cruz'],
-            ['household_no' => 'UNKNOWN', 'first_name' => 'Maria', 'last_name' => 'Cruz', 'sex' => 'invalid'],
+            ['household_no' => 'HH-0111', 'first_name' => 'Juan', 'last_name' => 'Cruz'],
+            ['household_no' => 'HH-0111', 'first_name' => 'Maria', 'last_name' => 'Cruz', 'sex' => 'invalid'],
         ]);
         $this->assertSame('invalid', $import->status);
         $this->post(route('imports.confirm', $import));
@@ -373,7 +437,7 @@ class DataImportTest extends TestCase
     public function test_a_unique_conflict_during_confirmation_rolls_back_all_rows(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'admin']));
-        $import = $this->stage('households', [$this->household(), $this->household(['household_no' => 'SECOND'])]);
+        $import = $this->stage('households', [$this->household(), $this->household(['household_no' => 'HH-0003'])]);
         $dispatcher = DataImportItem::getEventDispatcher();
         DataImportItem::setEventDispatcher(clone $dispatcher);
         DataImportItem::creating(function (DataImportItem $item): void {

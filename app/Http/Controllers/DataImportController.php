@@ -76,7 +76,11 @@ class DataImportController extends Controller
         $definition = $this->definition($type);
         $request->validate(['file' => ['required', 'file', 'max:2048', 'extensions:xlsx,csv']]);
         try {
-            $rows = $spreadsheet->read($request->file('file'), $definition['columns']);
+            $rows = $spreadsheet->read(
+                $request->file('file'),
+                $definition['columns'],
+                ignoredHeaders: $type === 'households' ? ['contact_phone'] : [],
+            );
         } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages(['file' => $exception->getMessage()]);
         }
@@ -89,6 +93,11 @@ class DataImportController extends Controller
         $import->fingerprint = $records->fingerprint($type, ['rows' => $rows]);
         $import->status = $result['errors'] === [] ? 'ready' : 'invalid';
         $import->row_count = count($rows);
+        if ($result['errors'] === []) {
+            foreach ($result['rows'] as $index => $validated) {
+                $rows[$index]['parent_id'] = $records->parentId($type, $validated['data']);
+            }
+        }
         $import->payload = $rows;
         $import->errors = $result['errors'];
         $import->expires_at = now()->addMinutes(30);
@@ -128,7 +137,7 @@ class DataImportController extends Controller
                     return;
                 }
                 $records->lockReferences($batch->type, $batch->payload);
-                $result = $records->validate($batch->type, $batch->payload);
+                $result = $records->validate($batch->type, $batch->payload, confirming: true);
                 if ($result['errors'] !== []) {
                     $batch->status = 'invalid';
                     $batch->errors = $result['errors'];

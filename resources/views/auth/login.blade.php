@@ -68,7 +68,7 @@
 
         <div class="auth-account-help">
             <span class="auth-help-icon"><x-bibms-icon name="help" /></span>
-            <p><strong>Need access to the workspace?</strong><br>Ask the barangay for an account or <a class="auth-text-link" href="{{ route('resident-register') }}">register as a resident</a>.</p>
+            <p><strong>Have a resident registration ID?</strong><br><a class="auth-text-link" href="{{ route('resident-register') }}">Create your resident account</a>.</p>
         </div>
         <p class="auth-form-footnote"><span></span> Working together for Barangay Balutakay.</p>
     </div>

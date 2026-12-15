@@ -11,7 +11,7 @@
                           aria-invalid="{{ $errors->has($name) ? 'true' : 'false' }}"
                           :aria-describedby="$errors->has($name) ? $name.'-error' : null" />
     @else
-        <input id="{{ $name }}" name="{{ $name }}" type="{{ $type }}" @if($type !== 'password') value="{{ old($name, $value) }}" @endif {{ $attributes->class(['form-control', 'is-invalid' => $errors->has($name)]) }} @required($required) aria-invalid="{{ $errors->has($name) ? 'true' : 'false' }}" @if($errors->has($name)) aria-describedby="{{ $name }}-error" @endif>
+        <input id="{{ $name }}" name="{{ $name }}" type="{{ $type }}" @if($type !== 'password') value="{{ is_array(old($name)) ? '' : old($name, $value) }}" @endif {{ $attributes->class(['form-control', 'is-invalid' => $errors->has($name)]) }} @required($required) aria-invalid="{{ $errors->has($name) ? 'true' : 'false' }}" @if($errors->has($name)) aria-describedby="{{ $name }}-error" @endif>
     @endif
     @error($name)<div class="invalid-feedback" id="{{ $name }}-error">{{ $message }}</div>@enderror
 </div>

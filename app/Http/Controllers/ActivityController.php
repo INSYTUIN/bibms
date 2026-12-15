@@ -10,6 +10,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -20,7 +21,8 @@ class ActivityController extends Controller
     {
         $filters = $request->validate(['period' => ['nullable', Rule::in(['upcoming', 'past'])]]);
         $period = $filters['period'] ?? 'upcoming';
-        $query = Activity::query();
+        $user = $request->user();
+        $query = Activity::withParticipation($user->can('access-portal') ? $user->resident_id : null);
         if ($period === 'past') {
             $query->where('starts_at', '<', now('UTC')->startOfMinute())->orderByDesc('starts_at')->orderByDesc('id');
         } else {
@@ -40,6 +42,11 @@ class ActivityController extends Controller
     {
         $notifications->readSource($request->user(), 'activity', (string) $activity->id);
 
+        $activity->loadCount('participants');
+        if ($request->user()->can('access-portal')) {
+            $activity->has_joined = $activity->participants()->whereKey($request->user()->resident_id)->exists();
+        }
+
         return view('activities.show', compact('activity'));
     }
 
@@ -51,6 +58,7 @@ class ActivityController extends Controller
             'starts_at' => ['required', 'date_format:Y-m-d\TH:i'],
             'location' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:3000'],
+            'ideal_headcount' => Activity::HEADCOUNT_RULES,
         ]);
         $startsAt = CarbonImmutable::createFromFormat('!Y-m-d\TH:i', $data['starts_at'], 'Asia/Manila')->utc();
         if ($startsAt->lt(now('UTC')->startOfMinute())) {
@@ -66,6 +74,18 @@ class ActivityController extends Controller
         }, 3);
 
         return redirect()->route('activities.index')->with('success', 'Activity added to the community schedule.');
+    }
+
+    public function updateHeadcount(Request $request, Activity $activity): RedirectResponse
+    {
+        $data = $request->validate(['ideal_headcount' => ['present', ...Activity::HEADCOUNT_RULES]]);
+        DB::transaction(function () use ($request, $activity, $data): void {
+            $user = User::query()->lockForUpdate()->findOrFail($request->user()->id);
+            Gate::forUser($user)->authorize('manage-activities');
+            Activity::query()->lockForUpdate()->findOrFail($activity->id)->update($data);
+        }, 3);
+
+        return redirect()->route('activities.show', $activity)->with('success', 'Ideal headcount updated.');
     }
 
     public function destroy(Request $request, Activity $activity, DeleteRecords $deletion): RedirectResponse

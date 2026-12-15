@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Budget;
 use App\Models\FinanceTransaction;
 use App\Money;
+use App\RecordDateRange;
+use App\RecordOrder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
@@ -21,11 +23,19 @@ class FinanceTransactionController extends Controller
 {
     public function index(Request $request): View
     {
+        $order = new RecordOrder([
+            'newest' => ['Newest transaction date', ['transaction_date' => 'desc', 'id' => 'desc']],
+            'oldest' => ['Oldest transaction date', ['transaction_date' => 'asc', 'id' => 'asc']],
+            'highest_amount' => ['Highest amount', ['amount_cents' => 'desc', 'id' => 'desc']],
+            'lowest_amount' => ['Lowest amount', ['amount_cents' => 'asc', 'id' => 'asc']],
+        ]);
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:150'], 'year' => ['nullable', 'integer', 'between:1900,9999'],
             'type' => ['nullable', Rule::in(array_keys(FinanceTransaction::TYPE_LABELS))],
             'status' => ['nullable', Rule::in(array_keys(FinanceTransaction::STATUS_LABELS))],
             'budget_id' => ['nullable', 'integer', 'exists:budgets,id'],
+            'sort' => ['nullable', $order->rule()],
+            ...RecordDateRange::rules($request),
         ]);
         $query = FinanceTransaction::query()->with('budget');
         $search = trim($filters['q'] ?? '');
@@ -45,9 +55,11 @@ class FinanceTransactionController extends Controller
                 }
             });
         }
-        $entries = $query->orderByDesc('transaction_date')->orderByDesc('id')->paginate(10)->withQueryString();
+        RecordDateRange::apply($query, 'transaction_date', $filters);
+        $entries = $order->apply($query, $filters['sort'] ?? null)->paginate(10)->withQueryString();
+        $budgets = Budget::withTrashed()->orderByDesc('fiscal_year')->orderBy('name')->get(['id', 'name', 'fiscal_year', 'deleted_at']);
 
-        return view('finance.transactions.index', compact('entries', 'search', 'filters'));
+        return view('finance.transactions.index', compact('entries', 'search', 'filters', 'order', 'budgets'));
     }
 
     public function create(Request $request): View

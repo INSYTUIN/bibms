@@ -9,6 +9,7 @@ use App\Models\EmergencyIncident;
 use App\Models\FinanceTransaction;
 use App\Models\HealthRecord;
 use App\Models\Household;
+use App\Models\Purok;
 use App\Models\Resident;
 use Illuminate\Contracts\Support\Renderable;
 use Illuminate\Http\RedirectResponse;
@@ -58,8 +59,7 @@ class HomeController extends Controller
         $residentCount = $request->user()->can('view-residents') ? Resident::count() : null;
         $householdCount = $canViewHouseholds ? Household::count() : null;
         $householdsByPurok = $canViewHouseholds
-            ? Household::query()->select('purok')->selectRaw('COUNT(*) as total')
-                ->groupBy('purok')->orderBy('purok')->get()
+            ? Purok::query()->select(['id', 'name'])->withCount('households as total')->orderBy('name')->get()
             : collect();
         $purokCount = $householdsByPurok->count();
         $largestPurokCount = max(1, (int) $householdsByPurok->max('total'));

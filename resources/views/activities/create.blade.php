@@ -20,7 +20,10 @@
                 </x-form-field>
                 <x-form-field name="starts_at" label="Date and time (Manila)" type="datetime-local" :min="now('Asia/Manila')->format('Y-m-d\TH:i')" required />
             </div>
-            <x-form-field name="location" label="Venue / location" required maxlength="255" />
+            <div class="dash-field-grid">
+                <x-form-field name="location" label="Venue / location" required maxlength="255" />
+                <x-form-field name="ideal_headcount" label="Ideal headcount (optional)" type="number" min="1" max="4294967295" step="1" />
+            </div>
             <x-form-field name="description" label="Details for the community (optional)" type="textarea" rows="4" maxlength="3000" />
             <p class="form-text">Activities are visible to staff and verified residents. Keep details suitable for the community.</p>
             <div class="dash-form-actions">

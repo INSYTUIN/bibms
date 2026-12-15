@@ -1,19 +1,23 @@
 (function () {
     'use strict';
 
-    var password = document.getElementById('password');
-    var toggle = document.querySelector('[data-password-toggle]');
-    if (!password || !toggle) return;
+    document.querySelectorAll('[data-password-toggle]').forEach(function (toggle) {
+        var password = document.getElementById(toggle.getAttribute('aria-controls'));
+        if (!password || password.type !== 'password') return;
 
-    var showIcon = toggle.querySelector('[data-password-show]');
-    var hideIcon = toggle.querySelector('[data-password-hide]');
-    toggle.hidden = false;
+        var showIcon = toggle.querySelector('[data-password-show]');
+        var hideIcon = toggle.querySelector('[data-password-hide]');
+        var label = toggle.dataset.passwordLabel || 'password';
+        toggle.hidden = false;
+        toggle.setAttribute('aria-pressed', 'false');
 
-    toggle.addEventListener('click', function () {
-        var reveal = password.type === 'password';
-        password.type = reveal ? 'text' : 'password';
-        toggle.setAttribute('aria-label', reveal ? 'Hide password' : 'Show password');
-        showIcon.hidden = reveal;
-        hideIcon.hidden = !reveal;
+        toggle.addEventListener('click', function () {
+            var reveal = password.type === 'password';
+            password.type = reveal ? 'text' : 'password';
+            toggle.setAttribute('aria-label', (reveal ? 'Hide ' : 'Show ') + label);
+            toggle.setAttribute('aria-pressed', reveal ? 'true' : 'false');
+            showIcon.hidden = reveal;
+            hideIcon.hidden = !reveal;
+        });
     });
 }());

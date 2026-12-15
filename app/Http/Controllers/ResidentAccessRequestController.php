@@ -14,11 +14,9 @@ use Illuminate\View\View;
 
 class ResidentAccessRequestController extends Controller
 {
-    public function index(): View
+    public function index(): RedirectResponse
     {
-        $requests = ResidentAccessRequest::query()->with('user')->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")->latest('id')->paginate(15);
-
-        return view('resident-access.index', compact('requests'));
+        return redirect(route('residents.index', ['legacy' => 1]).'#legacy-resident-requests');
     }
 
     public function show(ResidentAccessRequest $accessRequest): View
@@ -52,6 +50,8 @@ class ResidentAccessRequestController extends Controller
                 $account->resident_id = $resident->id;
                 $account->role = 'resident';
                 $account->save();
+                $resident->clearPortalRegistration();
+                $resident->save();
             }
             $review->status = $data['decision'];
             $review->review_message = $data['review_message'];

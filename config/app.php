@@ -54,6 +54,8 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    'portal_registration_origin' => env('PORTAL_REGISTRATION_ORIGIN'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

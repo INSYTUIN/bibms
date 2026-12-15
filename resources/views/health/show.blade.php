@@ -6,7 +6,7 @@
         <div>
             <p class="dash-eyebrow">{{ $record->reference }} · {{ $record::SERVICE_LABELS[$record->service_type] }}</p>
             <h1 id="health-record-title">{{ $record->resident->full_name }}</h1>
-            <p class="dash-page-description">Visit on {{ $record->visited_on->format('F j, Y') }} · {{ $record->resident->household->household_no }}</p>
+            <p class="dash-page-description">Visit on {{ $record->visited_on->format('F j, Y') }} · {{ $record->resident->household->number_label }}</p>
         </div>
         <a class="dash-button dash-button-secondary" href="{{ route('health.edit', $record) }}">Edit visit</a>
     </section>
@@ -72,7 +72,7 @@
                     <details class="mt-3">
                         <summary class="dash-record-link">View recorded visit details</summary>
                         <dl class="dash-profile-details">
-                            <div><dt>Resident ID</dt><dd>{{ $snapshot['resident_id'] ?? 'Not recorded' }}</dd></div>
+                            <div><dt>Resident ID</dt><dd>{{ isset($snapshot['resident_id']) ? \App\RegistryId::resident((int) $snapshot['resident_id']) : 'Not recorded' }}</dd></div>
                             <div><dt>Visit date</dt><dd>{{ $snapshot['visited_on'] }}</dd></div>
                             <div><dt>Service type</dt><dd>{{ $record::SERVICE_LABELS[$snapshot['service_type']] }}</dd></div>
                             <div><dt>Staff / provider</dt><dd>{{ $snapshot['provider_name'] ?? 'Not recorded' }}</dd></div>

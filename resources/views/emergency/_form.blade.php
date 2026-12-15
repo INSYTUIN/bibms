@@ -38,7 +38,7 @@
                 aria-invalid="{{ $errors->has('household_id') ? 'true' : 'false' }}" @if ($errors->has('household_id')) aria-describedby="household-error" @endif>
             <option value="">No specific household</option>
             @foreach ($households as $household)
-                <option value="{{ $household->id }}" @selected((string) old('household_id', $incident->household_id) === (string) $household->id)>{{ $household->household_no }} — {{ $household->purok }}</option>
+                <option value="{{ $household->id }}" @selected((string) old('household_id', $incident->household_id) === (string) $household->id)>{{ $household->option_label }}</option>
             @endforeach
         </select>
         @error('household_id')<div class="invalid-feedback" id="household-error">{{ $message }}</div>@enderror

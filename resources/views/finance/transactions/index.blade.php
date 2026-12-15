@@ -7,7 +7,6 @@
     @if (session('success'))<div class="alert alert-success" role="status">{{ session('success') }}</div>@endif
     @if ($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
     <form class="dash-panel dash-filter-form" action="{{ route('finance.transactions.index') }}" method="GET" role="search" aria-label="Search finance ledger">
-        @if (! empty($filters['budget_id']))<input type="hidden" name="budget_id" value="{{ $filters['budget_id'] }}">@endif
         <div><label class="form-label" for="ledger-search">Reference, description, or payer / payee</label><input class="form-control" type="search" id="ledger-search" name="q" value="{{ $search }}" maxlength="150"></div>
         <div><label class="form-label" for="ledger-year">Year (optional)</label><input class="form-control" type="number" id="ledger-year" name="year" min="1900" max="9999" value="{{ $filters['year'] ?? '' }}" placeholder="All years"></div>
         @foreach (['type' => ['Type', \App\Models\FinanceTransaction::TYPE_LABELS], 'status' => ['Status', \App\Models\FinanceTransaction::STATUS_LABELS]] as $field => [$label, $options])
@@ -15,6 +14,17 @@
                 @foreach ($options as $value => $option)<option value="{{ $value }}" @selected(($filters[$field] ?? null) === $value)>{{ $option }}</option>@endforeach
             </select></div>
         @endforeach
+        <div>
+            <label class="form-label" for="ledger-budget">Budget</label>
+            <select class="form-select" id="ledger-budget" name="budget_id">
+                <option value="">All budgets</option>
+                @foreach ($budgets as $budget)
+                    <option value="{{ $budget->id }}" @selected((int) ($filters['budget_id'] ?? 0) === $budget->id)>{{ $budget->name }} · {{ $budget->fiscal_year }}{{ $budget->trashed() ? ' · Archived' : '' }}</option>
+                @endforeach
+            </select>
+        </div>
+        <x-record-date-filters :$filters label="Transaction date" />
+        <x-record-filter-select name="sort" label="Sort by" :options="$order->labels()" :selected="$filters['sort'] ?? null" />
         <button class="dash-button dash-button-primary" type="submit">Search</button>
         <a class="dash-button dash-button-secondary" href="{{ route('finance.transactions.index') }}">Clear filters</a>
     </form>

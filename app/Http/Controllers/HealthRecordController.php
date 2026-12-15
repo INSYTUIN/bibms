@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Messaging;
 use App\Models\HealthRecord;
 use App\Models\Resident;
+use App\RecordDateRange;
+use App\RecordOrder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,11 +20,17 @@ class HealthRecordController extends Controller
 {
     public function index(Request $request): View
     {
+        $order = new RecordOrder([
+            'newest' => ['Most recent visit', ['visited_on' => 'desc', 'id' => 'desc']],
+            'oldest' => ['Oldest visit first', ['visited_on' => 'asc', 'id' => 'asc']],
+        ]);
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'resident_id' => ['nullable', 'integer', 'exists:residents,id'],
             'service_type' => ['nullable', Rule::in(array_keys(HealthRecord::SERVICE_LABELS))],
             'follow_up' => ['nullable', Rule::in(array_keys(HealthRecord::FILTER_LABELS))],
+            'sort' => ['nullable', $order->rule()],
+            ...RecordDateRange::rules($request),
         ]);
         $search = trim($filters['q'] ?? '');
         $serviceType = $filters['service_type'] ?? null;
@@ -50,23 +58,20 @@ class HealthRecordController extends Controller
         foreach (preg_split('/\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY) as $term) {
             $query->where(function (Builder $query) use ($term): void {
                 $query->whereHas('resident', function (Builder $resident) use ($term): void {
-                    $resident->where(function (Builder $names) use ($term): void {
-                        $names->whereLike('first_name', '%'.$term.'%')
-                            ->orWhereLike('middle_name', '%'.$term.'%')
-                            ->orWhereLike('last_name', '%'.$term.'%');
-                    });
+                    $resident->matchingNameOrId($term);
                 });
                 if (preg_match('/^HR-(\d+)$/i', $term, $matches)) {
                     $query->orWhereKey((int) $matches[1]);
                 }
             });
         }
-        $records = $query->orderByDesc('visited_on')->orderByDesc('id')->paginate(10)->withQueryString();
+        RecordDateRange::apply($query, 'visited_on', $filters);
+        $records = $order->apply($query, $filters['sort'] ?? null)->paginate(10)->withQueryString();
         $recordCount = HealthRecord::count();
         $pendingCount = HealthRecord::pendingFollowUps()->count();
         $overdueCount = HealthRecord::pendingFollowUps()->where('follow_up_on', '<', now('Asia/Manila')->toDateString())->count();
 
-        return view('health.index', compact('records', 'search', 'serviceType', 'followUp', 'selectedResident', 'recordCount', 'pendingCount', 'overdueCount'));
+        return view('health.index', compact('records', 'search', 'serviceType', 'followUp', 'selectedResident', 'recordCount', 'pendingCount', 'overdueCount', 'filters', 'order'));
     }
 
     public function create(Request $request): View

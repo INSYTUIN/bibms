@@ -4,7 +4,8 @@
     <p class="portal-news-note">No recent local headlines are available right now.</p>
 @endif
 @if (!empty($news['items']))
-    <ul class="portal-news-grid">
+    @if (count($news['items']) > 1)<p class="portal-news-scroll-hint">Swipe to see more headlines.</p>@endif
+    <ul class="portal-news-grid" tabindex="0" aria-label="Local news headlines">
         @foreach ($news['items'] as $item)
             <li>
                 <div class="portal-news-thumbnail">

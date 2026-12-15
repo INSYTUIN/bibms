@@ -3,36 +3,60 @@
 @section('breadcrumb', 'Resident portal')
 @section('content')
     <header class="dash-page-heading"><div><p class="dash-eyebrow">Connected to your barangay</p><h1>Hello, {{ auth()->user()->name }}<span>.</span></h1><p class="dash-page-description">Request services, follow updates, and see where barangay funds go.</p></div></header>
-    <section class="dash-panel portal-news" aria-labelledby="local-news-title">
-        <div class="dash-panel-heading">
-            <div><p class="dash-eyebrow">Around our community</p><h2 id="local-news-title">Local news</h2><p>Davao del Sur · Mindanao, Philippines</p></div>
-            <a class="dash-record-link" href="{{ \App\LocalNews::SEARCH_URL }}" target="_blank" rel="noopener noreferrer">More local news <x-bibms-icon name="arrow-up-right" /></a>
-        </div>
-        <div data-local-news="{{ route('portal.news') }}" aria-busy="true" aria-live="polite">
-            <p class="portal-news-note">Loading local headlines…</p>
-        </div>
-        <noscript><p class="portal-news-note">Use “More local news” to read current local coverage.</p></noscript>
-    </section>
-    @pushOnce('scripts', 'portal-news')
-        <script src="{{ asset('js/bibms-news.js') }}" defer></script>
-    @endPushOnce
-    @include('announcements._preview')
-    <div class="portal-services">
+    @error('activity')<div class="alert alert-danger" role="alert">{{ $message }}</div>@enderror
+    @include('activities._join-confirmation')
+    <div class="portal-services mb-4" id="resident-service-shortcuts">
         @foreach ([
-            ['portal.emergencies.create', 'shield', 'Report an emergency', 'Send an alert with your location and track the barangay response.', $alertCount.' active reports'],
-            ['portal.appointments.create', 'heart', 'Visit the health center', 'Request an appointment and receive your confirmed schedule.', $appointmentCount.' active requests'],
-            ['portal.projects.index', 'wallet', 'Barangay projects', 'See published projects, progress, budget allocations, and spending.', 'Community transparency'],
+            ['portal.emergencies.index', 'shield', 'Report an emergency', 'View your emergency reports, follow replies, or report an incident.', $alertCount.' active reports'],
+            ['portal.appointments.index', 'heart', 'Visit the health center', 'View your appointments or request a health center visit.', $appointmentCount.' active requests'],
+            ['portal.evacuations.index', 'household', 'Evacuation centers', 'Find center locations and scan an attendance code.', 'Open evacuation dashboard'],
         ] as [$route, $icon, $title, $description, $foot])
             <a class="dash-panel portal-service" href="{{ route($route) }}"><span class="portal-service-icon"><x-bibms-icon :name="$icon" /></span><h2>{{ $title }}</h2><p>{{ $description }}</p><strong>{{ $foot }} <x-bibms-icon name="arrow-right" /></strong></a>
         @endforeach
     </div>
-    <div class="dash-insights-grid mt-4">
-        <section class="dash-panel"><div class="dash-panel-heading"><h2>My recent reports</h2></div>
-            @forelse ($incidents as $incident)<a class="portal-list-item" href="{{ route('portal.emergencies.show', $incident) }}"><strong>{{ $incident->title }}</strong><span>{{ $incident->reference }} · {{ $incident::STATUS_LABELS[$incident->status] }}</span></a>@empty<p class="text-muted">You have no emergency reports.</p>@endforelse
-        </section>
-        <section class="dash-panel"><div class="dash-panel-heading"><h2>My appointments</h2></div>
-            @forelse ($appointments as $appointment)<a class="portal-list-item" href="{{ route('portal.appointments.show', $appointment) }}"><strong>{{ \App\Models\HealthRecord::SERVICE_LABELS[$appointment->service_type] }}</strong><span>{{ $appointment->reference }} · {{ $appointment::STATUS_LABELS[$appointment->status] }}</span></a>@empty<p class="text-muted">You have no appointment requests.</p>@endforelse
-        </section>
-    </div>
-    <div class="mt-4">@include('activities._upcoming')</div>
+
+    @include('announcements._preview')
+    <div class="mb-4">@include('activities._upcoming')</div>
+
+    <details class="dash-panel portal-disclosure mb-4" data-projects-disclosure open>
+        <summary class="portal-disclosure-toggle" id="barangay-projects" aria-controls="barangay-projects-content">
+            <span>
+                <strong>Barangay projects</strong>
+                <span class="portal-disclosure-subtitle">Published projects, progress, and budget totals.</span>
+            </span>
+            <span class="portal-disclosure-toggle-label">
+                <span class="portal-disclosure-show">Show projects</span>
+                <span class="portal-disclosure-hide">Hide projects</span>
+                <x-bibms-icon name="chevron-down" />
+            </span>
+        </summary>
+        <div class="portal-disclosure-content" id="barangay-projects-content">
+            @include('projects._cards', ['staffView' => false])
+        </div>
+    </details>
+    @pushOnce('scripts', 'portal-projects-disclosure')
+        <script src="{{ asset('js/bibms-projects-disclosure.js').'?v='.filemtime(public_path('js/bibms-projects-disclosure.js')) }}" defer></script>
+    @endPushOnce
+
+    <details class="dash-panel portal-news portal-disclosure" data-news-disclosure open>
+        <summary class="portal-disclosure-toggle" id="local-news-title" aria-controls="local-news-content">
+            <span>
+                <strong>Local news</strong>
+                <span class="portal-disclosure-subtitle">Davao del Sur · Mindanao, Philippines</span>
+            </span>
+            <span class="portal-disclosure-toggle-label">
+                <span class="portal-disclosure-show">Show news</span>
+                <span class="portal-disclosure-hide">Hide news</span>
+                <x-bibms-icon name="chevron-down" />
+            </span>
+        </summary>
+        <div class="portal-disclosure-content" id="local-news-content">
+            <a class="dash-record-link portal-news-more" href="{{ \App\LocalNews::SEARCH_URL }}" target="_blank" rel="noopener noreferrer">More local news <x-bibms-icon name="arrow-up-right" /></a>
+            <div data-local-news="{{ route('portal.news') }}" aria-live="polite"></div>
+            <noscript><p class="portal-news-note">Use “More local news” to read current local coverage.</p></noscript>
+        </div>
+    </details>
+    @pushOnce('scripts', 'portal-news')
+        <script src="{{ asset('js/bibms-news.js').'?v='.filemtime(public_path('js/bibms-news.js')) }}" defer></script>
+    @endPushOnce
 @endsection

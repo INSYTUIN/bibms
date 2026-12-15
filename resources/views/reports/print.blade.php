@@ -22,7 +22,7 @@
         </header>
         @include('reports._summary')
         <p class="report-note">{{ $definition['note'] }}</p>
-        <p class="report-note"><strong>{{ number_format($total) }} {{ $total === 1 ? 'record' : 'records' }}</strong> in this period. Dates and times use Asia/Manila.</p>
+        <p class="report-note"><strong>{{ number_format($total) }} {{ $total === 1 ? 'record' : 'records' }}</strong>{{ $report->includesAllGroups() ? '' : ' in this period' }}. Dates and times use Asia/Manila.</p>
         @if ($total > $records->count())
             <p class="report-limit">Showing the first {{ number_format($records->count()) }} records. Download the CSV from the report page for all {{ number_format($total) }} records.</p>
         @endif

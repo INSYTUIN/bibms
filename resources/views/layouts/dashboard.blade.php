@@ -30,7 +30,10 @@
     @can('access-messages')
         <script src="{{ asset('js/bibms-messages.js') }}" defer></script>
     @endcan
-    <link rel="stylesheet" href="{{ asset('css/bibms-portal.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/bibms-portal.css').'?v='.filemtime(public_path('css/bibms-portal.css')) }}">
+    @if (request()->routeIs('puroks.*', 'households.*', 'residents.*'))
+        <link rel="stylesheet" href="{{ asset('css/bibms-registry.css').'?v='.filemtime(public_path('css/bibms-registry.css')) }}">
+    @endif
     @stack('styles')
 </head>
 <body class="bibms-dashboard">
@@ -57,16 +60,16 @@
 
         <nav class="dash-nav">
             <p class="dash-nav-caption">Workspace</p>
-            <a class="dash-nav-item{{ request()->routeIs('home', 'portal.index') ? ' is-active' : '' }}"
+            <a class="dash-nav-item{{ request()->routeIs('home', 'portal.index', 'portal.projects.show') ? ' is-active' : '' }}"
                href="{{ route('home') }}"
-               aria-current="{{ request()->routeIs('home', 'portal.index') ? 'page' : 'false' }}">
+               aria-current="{{ request()->routeIs('home', 'portal.index', 'portal.projects.show') ? 'page' : 'false' }}">
                 <x-bibms-icon name="overview" /><span>Overview</span>
             </a>
             @can('access-messages')
                 <a class="dash-nav-item{{ request()->routeIs('messages.*') ? ' is-active' : '' }}" href="{{ route('messages.index') }}" aria-current="{{ request()->routeIs('messages.*') ? 'page' : 'false' }}"><x-bibms-icon name="mail" /><span>Messages</span><span class="badge rounded-pill bg-light text-dark ms-auto" data-message-unread="{{ route('messages.unread') }}" hidden></span></a>
             @endcan
             @can('access-portal')
-                @foreach (['portal.emergencies.index' => ['shield', 'My emergency reports', 'portal.emergencies.*'], 'portal.appointments.index' => ['heart', 'Health appointments', 'portal.appointments.*'], 'portal.projects.index' => ['wallet', 'Barangay projects', 'portal.projects.*'], 'portal.account' => ['settings', 'My account', 'portal.account']] as $route => [$icon, $label, $pattern])
+                @foreach (['portal.emergencies.index' => ['shield', 'My emergency reports', 'portal.emergencies.*'], 'portal.appointments.index' => ['heart', 'Health appointments', 'portal.appointments.*'], 'portal.evacuations.index' => ['household', 'Evacuation centers', 'portal.evacuations.*'], 'portal.maps' => ['pin', 'Maps', 'portal.maps'], 'portal.account' => ['settings', 'My account', 'portal.account']] as $route => [$icon, $label, $pattern])
                     <a class="dash-nav-item{{ request()->routeIs($pattern) ? ' is-active' : '' }}" href="{{ route($route) }}" aria-current="{{ request()->routeIs($pattern) ? 'page' : 'false' }}"><x-bibms-icon :name="$icon" /><span>{{ $label }}</span></a>
                 @endforeach
             @endcan
@@ -77,6 +80,11 @@
                 <a class="dash-nav-item{{ request()->routeIs('activities.*') ? ' is-active' : '' }}" href="{{ route('activities.index') }}" aria-current="{{ request()->routeIs('activities.*') ? 'page' : 'false' }}"><x-bibms-icon name="calendar" /><span>Community activities</span></a>
             @endcan
             @can('view-households')
+                <a class="dash-nav-item{{ request()->routeIs('puroks.*') ? ' is-active' : '' }}"
+                   href="{{ route('puroks.index') }}"
+                   aria-current="{{ request()->routeIs('puroks.*') ? 'page' : 'false' }}">
+                    <x-bibms-icon name="pin" /><span>Puroks</span>
+                </a>
                 <a class="dash-nav-item{{ request()->routeIs('households.*') ? ' is-active' : '' }}"
                    href="{{ route('households.index') }}"
                    aria-current="{{ request()->routeIs('households.*') ? 'page' : 'false' }}">
@@ -94,6 +102,9 @@
             @canany(['access-emergency', 'access-health', 'access-finance'])
                 <p class="dash-nav-caption dash-nav-caption-spaced">Barangay operations</p>
                 @can('access-emergency')
+                    <a class="dash-nav-item{{ request()->routeIs('evacuations.*') ? ' is-active' : '' }}" href="{{ route('evacuations.index') }}" aria-current="{{ request()->routeIs('evacuations.*') ? 'page' : 'false' }}">
+                        <x-bibms-icon name="household" /><span>Evacuations</span>
+                    </a>
                     <a class="dash-nav-item{{ request()->routeIs('emergency.*') ? ' is-active' : '' }}" href="{{ route('emergency.index') }}"
                        aria-current="{{ request()->routeIs('emergency.*') ? 'page' : 'false' }}">
                         <x-bibms-icon name="shield" /><span>Emergency</span>
@@ -127,7 +138,6 @@
             @if ($dashboardRole === 'admin')
                 <p class="dash-nav-caption dash-nav-caption-spaced">Administration</p>
                 @can('manage-users')
-                    <a class="dash-nav-item{{ request()->routeIs('resident-access.*') ? ' is-active' : '' }}" href="{{ route('resident-access.index') }}" aria-current="{{ request()->routeIs('resident-access.*') ? 'page' : 'false' }}"><x-bibms-icon name="people" /><span>Resident accounts</span></a>
                     <a class="dash-nav-item{{ request()->routeIs('users.*') ? ' is-active' : '' }}" href="{{ route('users.index') }}"
                        aria-current="{{ request()->routeIs('users.*') ? 'page' : 'false' }}">
                         <x-bibms-icon name="settings" /><span>User management</span>
@@ -231,10 +241,10 @@
         @can('access-portal')
             <p>Use your resident portal to submit emergency reports, request health appointments, and view published barangay projects. Replies and status updates are available on your request pages.</p>
         @else
-        <p>The Household Register is the starting point for organizing your community's records.</p>
+        <p>Start in Puroks to see households and residents by area.</p>
         <ul>
-            <li>Use <strong>Households</strong> to view the register.</li>
-            <li>Administrators can add households and their contact details.</li>
+            <li>Open a purok or use <strong>Households</strong> for the entire barangay.</li>
+            <li>Administrators can add a purok, then register each house using its unique survey number.</li>
             <li>Use <strong>Residents</strong> to find profiles and household members. Administrators can register residents and update their details.</li>
             @can('access-imports')
                 <li>Use <strong>Quick data import</strong> to download a template, upload a spreadsheet, and review records before registration.</li>

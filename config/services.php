@@ -1,5 +1,8 @@
 <?php
 
+$evacuationMapKey = env('EVACUATION_GEOAPIFY_KEY');
+$openStreetMapCredit = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+
 return [
 
     /*
@@ -13,6 +16,15 @@ return [
     | a conventional file to locate the various service credentials.
     |
     */
+
+    'evacuation_maps' => [
+        'tiles' => env('EVACUATION_MAP_TILES') ?: ($evacuationMapKey
+            ? 'https://maps.geoapify.com/v1/tile/osm-carto/{z}/{x}/{y}.png?apiKey='.rawurlencode($evacuationMapKey)
+            : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
+        'attribution' => env('EVACUATION_MAP_ATTRIBUTION') ?: ($evacuationMapKey
+            ? '<a href="https://www.geoapify.com/">Geoapify</a> | '.$openStreetMapCredit
+            : $openStreetMapCredit),
+    ],
 
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),

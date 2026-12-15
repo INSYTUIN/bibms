@@ -33,7 +33,10 @@ class LoginController extends Controller
     protected function authenticated(Request $request, User $user): ?RedirectResponse
     {
         if ($user->can('access-portal')) {
-            $request->session()->forget('url.intended');
+            $intended = $request->session()->pull('url.intended');
+            if (is_string($intended) && str_starts_with($intended, route('portal.evacuations.review').'?')) {
+                return redirect()->to($intended);
+            }
 
             return redirect()->route('portal.index');
         }
