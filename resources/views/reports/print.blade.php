@@ -18,11 +18,11 @@
             <p class="report-brand">BIBMS · Barangay Balutakay</p>
             <h1>{{ $definition['title'] }}</h1>
             <p>{{ $report->from->format('M j, Y') }} – {{ $report->to->format('M j, Y') }} · {{ ucfirst($definition['date_label']) }}</p>
-            <p class="report-note">Generated {{ $generatedAt->format('M j, Y, g:i A') }} (Asia/Manila) by {{ auth()->user()->name }}.</p>
+            <p class="report-note">Generated {{ $generatedAt->format('M j, Y, g:i A') }} by {{ auth()->user()->name }}.</p>
         </header>
         @include('reports._summary')
         <p class="report-note">{{ $definition['note'] }}</p>
-        <p class="report-note"><strong>{{ number_format($total) }} {{ $total === 1 ? 'record' : 'records' }}</strong>{{ $report->includesAllGroups() ? '' : ' in this period' }}. Dates and times use Asia/Manila.</p>
+        <p class="report-note"><strong>{{ number_format($total) }} {{ $total === 1 ? 'record' : 'records' }}</strong>{{ $report->includesAllGroups() ? '' : ' in this period' }}.</p>
         @if ($total > $records->count())
             <p class="report-limit">Showing the first {{ number_format($records->count()) }} records. Download the CSV from the report page for all {{ number_format($total) }} records.</p>
         @endif

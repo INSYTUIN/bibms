@@ -3,7 +3,7 @@
     <p class="dash-form-intro">Private visit notes are not kept after a failed submission. Re-enter any changes before saving.</p>
 @endif
 @if ($record->exists)<input type="hidden" name="expected_version" value="{{ $record->version }}">@endif
-<p class="dash-form-intro">Resident, service type, visit date, and visit notes are required. Dates use Asia/Manila.</p>
+<p class="dash-form-intro">Resident, service type, visit date, and visit notes are required.</p>
 <div class="dash-field-grid">
     <div class="dash-field-wide">
         <label class="form-label" for="resident_id">Resident</label>

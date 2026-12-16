@@ -59,7 +59,7 @@
                 <div><dt>Registered</dt><dd>{{ $household->created_at?->timezone('Asia/Manila')->format('F j, Y · g:i A') ?? 'Not recorded' }}</dd></div>
                 <div><dt>Last updated</dt><dd>{{ $household->updated_at?->timezone('Asia/Manila')->format('F j, Y · g:i A') ?? 'Not recorded' }}</dd></div>
             </dl>
-            <p class="small text-muted mt-3 mb-0">Age groups use recorded dates of birth and today's date in Manila. Members without a birth date are included in the total only.</p>
+            <p class="small text-muted mt-3 mb-0">Age groups use recorded dates of birth and today's date. Members without a birth date are included in the total only.</p>
         </section>
     </div>
 

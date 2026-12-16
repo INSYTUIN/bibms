@@ -28,5 +28,4 @@
         @endforelse
     </ol>
     <a class="dash-panel-link" href="{{ route('activities.index') }}">{{ auth()->user()->can('manage-activities') ? 'Manage activities' : 'View all activities' }} <x-bibms-icon name="arrow-right" /></a>
-    <div class="dash-agenda-foot"><span class="dash-small-dot"></span> All dates and times are in Manila.</div>
 </section>

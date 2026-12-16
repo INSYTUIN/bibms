@@ -17,7 +17,7 @@
                 <form method="POST" action="{{ route('notifications.open', $notification->id) }}">
                     @csrf
                     <button class="dash-notification-open" type="submit">
-                        <span class="dash-notification-row-copy"><strong>{{ $notification->data['title'] }}@if($notification->read_at === null)<span class="dash-notification-dot" aria-label="Unread"></span>@endif</strong><span>{{ $notification->data['message'] }}</span><time>{{ $notification->created_at->timezone('Asia/Manila')->format('M j, Y g:i A') }}</time></span>
+                        <span class="dash-notification-row-copy"><strong>{{ $notification->data['title'] }}@if($notification->read_at === null)<span class="dash-notification-dot" aria-label="Unread"></span>@endif</strong><span>{{ $displayMessages[$notification->id] }}</span><time>{{ $notification->created_at->timezone('Asia/Manila')->format('M j, Y g:i A') }}</time></span>
                         <x-bibms-icon name="arrow-right" />
                     </button>
                 </form>

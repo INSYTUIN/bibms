@@ -28,7 +28,7 @@
                     <p class="mb-0 mt-2 small">Give the QR code or ID privately to the resident. Both are shown once and expire after 30 days or when used.</p>
                 </div>
             @elseif ($resident->portal_registration_expires_at?->isFuture())
-                <p>A registration ID is valid until {{ $resident->portal_registration_expires_at->copy()->timezone('Asia/Manila')->format('M j, Y, g:i A') }} Manila time. Issuing a new ID cancels it.</p>
+                <p>A registration ID is valid until {{ $resident->portal_registration_expires_at->copy()->timezone('Asia/Manila')->format('M j, Y, g:i A') }}. Issuing a new ID cancels it.</p>
             @endif
             <p>The resident enters this ID on the registration page, confirms their name, then chooses their email and password.</p>
             <form action="{{ route('residents.account.issue-registration', $resident) }}" method="POST">

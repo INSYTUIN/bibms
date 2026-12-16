@@ -32,7 +32,7 @@
         <a class="dash-button dash-button-secondary" href="{{ route('reports.show', $report->type) }}">This month</a>
     </form>
 
-    <p class="report-period">{{ $report->from->format('M j, Y') }} – {{ $report->to->format('M j, Y') }} <span>· Asia/Manila</span></p>
+    <p class="report-period">{{ $report->from->format('M j, Y') }} – {{ $report->to->format('M j, Y') }}</p>
     @include('reports._summary')
     <p class="report-note">{{ $definition['note'] }}</p>
 

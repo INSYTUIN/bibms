@@ -12,7 +12,7 @@
                 <form action="{{ route('appointments.update', $appointment) }}" method="POST">@csrf @method('PUT')
                     <input type="hidden" name="version" value="{{ $appointment->version }}">
                     <x-form-field type="select" name="status" label="New status" required>@foreach($appointment::TRANSITIONS[$appointment->status] as $value)<option value="{{ $value }}" @selected(old('status') === $value)>{{ $appointment::STATUS_LABELS[$value] }}</option>@endforeach</x-form-field>
-                    <x-form-field type="datetime-local" name="scheduled_at" label="Schedule in Manila (required when confirming)" :value="$appointment->scheduled_at?->timezone('Asia/Manila')->format('Y-m-d\TH:i')" />
+                    <x-form-field type="datetime-local" name="scheduled_at" label="Schedule (required when confirming)" :value="$appointment->scheduled_at?->timezone('Asia/Manila')->format('Y-m-d\TH:i')" />
                     <x-form-field type="textarea" name="resident_message" label="Message to resident" required maxlength="2000" rows="5" />
                     <button class="dash-button dash-button-primary" type="submit">Save and send portal update</button>
                 </form>

@@ -306,7 +306,7 @@ class DataImportTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => 'admin']));
         $import = $this->stage('residents', [[
             'household_no' => $household->household_no, 'first_name' => 'Juan', 'last_name' => 'Dela Cruz',
-            'birth_date' => '2000-01-15', 'sex' => 'Male', 'civil_status' => 'Single',
+            'birth_date' => '2000-01-15', 'sex' => 'Male', 'civil_status' => 'Single', 'contact_phone' => '+63 917-555-0123',
         ]]);
         $this->assertSame('ready', $import->status);
         $this->post(route('imports.confirm', $import));
@@ -314,6 +314,7 @@ class DataImportTest extends TestCase
         $this->assertSame($household->id, $resident->household_id);
         $this->assertSame($resident->id, $household->househead()->sole()->id);
         $this->assertSame('2000-01-15', $resident->birth_date->toDateString());
+        $this->assertSame('+63 917-555-0123', $resident->contact_phone);
         $this->assertDatabaseCount('users', 1);
     }
 
@@ -333,12 +334,14 @@ class DataImportTest extends TestCase
     {
         $staff = User::factory()->create(['role' => 'emergency']);
         $this->actingAs($staff);
+        $description = "Rising water, road blocked.\nResident said \"water is still rising\".";
         $import = $this->stage('emergency', [[
             'title' => 'Flood report', 'category' => 'flood', 'priority' => 'high', 'location' => 'Purok 1',
-            'description' => 'Rising water.', 'reported_at' => '2020-01-01T14:30',
+            'description' => $description, 'reported_at' => '2020-01-01T14:30',
         ]]);
         $this->post(route('imports.confirm', $import));
         $incident = EmergencyIncident::query()->sole();
+        $this->assertSame($description, $incident->description);
         $this->assertSame('2020-01-01 06:30:00', $incident->reported_at->format('Y-m-d H:i:s'));
         $this->assertSame('open', $incident->status);
         $this->assertSame($staff->id, $incident->recorded_by);
@@ -400,6 +403,25 @@ class DataImportTest extends TestCase
         $this->post(route('imports.confirm', $ready));
         $this->assertSame('invalid', $ready->refresh()->status);
         $this->assertDatabaseCount('finance_transactions', 1);
+    }
+
+    public function test_expense_confirmation_rejects_a_replacement_budget_with_the_same_name_and_year(): void
+    {
+        $budget = Budget::factory()->create(['name' => 'Supplies', 'fiscal_year' => 2020, 'allocated_cents' => 10000]);
+        $this->actingAs(User::factory()->create(['role' => 'finance']));
+        $preview = $this->stage('finance', [[
+            'type' => 'expense', 'transaction_date' => '2020-01-01', 'amount' => '20.00',
+            'budget_name' => $budget->name, 'description' => 'Training materials',
+        ]]);
+        $this->assertSame('ready', $preview->status);
+        $budget->update(['name' => 'Renamed supplies']);
+        Budget::factory()->create(['name' => 'Supplies', 'fiscal_year' => 2020, 'allocated_cents' => 10000]);
+
+        $this->post(route('imports.confirm', $preview))->assertRedirectToRoute('imports.show', $preview);
+
+        $this->assertSame('invalid', $preview->refresh()->status);
+        $this->assertStringContainsString('changed after preview', $preview->errors[0]['message']);
+        $this->assertDatabaseCount('finance_transactions', 0);
     }
 
     #[DataProvider('invalidFinanceRows')]

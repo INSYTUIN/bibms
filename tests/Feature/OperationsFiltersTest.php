@@ -32,7 +32,7 @@ class OperationsFiltersTest extends TestCase
         $this->actingAs(User::factory()->make(['role' => 'health']));
 
         $response = $this->get(route('puroks.index', ['q' => 'Purok', 'households' => 'without', 'sort' => 'most_households']))
-            ->assertOk()->assertSeeText('Most registered residents')->assertSeeText('Most registered households');
+            ->assertOk()->assertSeeText(['Purok charts', 'Most registered residents', 'Most registered households']);
         $this->assertSame([$empty->id], $response->viewData('puroks')->pluck('id')->all());
         $this->assertSame($mostResidents->id, $response->viewData('rankings')['residents']['puroks']->first()->id);
         $this->assertSame($mostHouseholds->id, $response->viewData('rankings')['households']['puroks']->first()->id);
@@ -53,6 +53,48 @@ class OperationsFiltersTest extends TestCase
         $response = $this->get(route('emergency.index', ['category' => 'other', 'from' => '2026-12-15', 'to' => '2026-12-15', 'sort' => 'title']))
             ->assertOk()->assertDontSeeText($before->reference);
         $this->assertSame([$last->id, $first->id], $response->viewData('incidents')->pluck('id')->all());
+    }
+
+    public function test_emergency_charts_count_all_matching_incidents_including_unlinked_reports(): void
+    {
+        $purokThree = Purok::factory()->create(['name' => 'Purok 3']);
+        $purokFour = Purok::factory()->create(['name' => 'Purok 4']);
+        $first = Household::factory()->for($purokThree)->create();
+        $second = Household::factory()->for($purokFour)->create();
+        $report = ['description' => 'Incident along the demo road', 'reported_at' => '2026-12-14 16:00:00'];
+        EmergencyIncident::factory()->count(11)->for($first)->create($report + ['category' => 'flood']);
+        EmergencyIncident::factory()->count(2)->for($second)->create($report + ['category' => 'fire']);
+        EmergencyIncident::factory()->create($report + ['category' => 'medical']);
+        EmergencyIncident::factory()->for($second)->create(array_replace($report, [
+            'category' => 'fire', 'reported_at' => '2026-12-14 15:59:59',
+        ]));
+        $this->actingAs(User::factory()->make(['role' => 'emergency']));
+
+        $response = $this->get(route('emergency.index', ['q' => 'demo road', 'from' => '2026-12-15', 'to' => '2026-12-15']))
+            ->assertOk()->assertSeeText(['Emergency charts', 'Incidents by Purok', 'Incidents by category', 'No linked Purok', 'Flood', 'Medical assistance']);
+
+        $this->assertCount(10, $response->viewData('incidents'));
+        $this->assertSame(['Purok 3' => 11, 'Purok 4' => 2, '' => 1], $response->viewData('purokCounts')->pluck('total', 'label')->map(fn ($count): int => (int) $count)->all());
+        $this->assertSame(['flood' => 11, 'fire' => 2, 'medical' => 1], $response->viewData('categoryCounts')->pluck('total', 'label')->map(fn ($count): int => (int) $count)->all());
+    }
+
+    public function test_health_charts_count_each_matching_visit_for_the_selected_purok(): void
+    {
+        $selected = Purok::factory()->create(['name' => 'Purok 1']);
+        $household = Household::factory()->for($selected)->create();
+        $resident = Resident::factory()->for($household)->create();
+        HealthRecord::factory()->count(2)->for($resident)->create(['service_type' => 'vaccination', 'visited_on' => '2026-12-15']);
+        HealthRecord::factory()->for($resident)->create(['service_type' => 'wellness', 'visited_on' => '2026-12-15']);
+        HealthRecord::factory()->for($resident)->create(['service_type' => 'consultation', 'visited_on' => '2026-12-14']);
+        HealthRecord::factory()->create(['service_type' => 'consultation', 'visited_on' => '2026-12-15']);
+        $this->actingAs(User::factory()->make(['role' => 'health']));
+
+        $response = $this->get(route('health.index', [
+            'purok_id' => $selected->id, 'from' => '2026-12-15', 'to' => '2026-12-15',
+        ]))->assertOk()->assertSeeText(['Health service charts', 'Visits by Purok', 'Visits by service', 'Vaccination', 'Wellness visit', '3 visits listed']);
+
+        $this->assertSame(['Purok 1' => 3], $response->viewData('purokCounts')->pluck('total', 'label')->map(fn ($count): int => (int) $count)->all());
+        $this->assertSame(['vaccination' => 2, 'wellness' => 1], $response->viewData('serviceCounts')->pluck('total', 'label')->map(fn ($count): int => (int) $count)->all());
     }
 
     public function test_operation_filters_reject_invalid_values_before_querying(): void

@@ -96,7 +96,7 @@ class ActivityTest extends TestCase
     {
         $this->travelTo(Carbon::parse('2020-03-01 23:59:30', 'Asia/Manila'));
         $admin = User::factory()->create(['role' => 'admin']);
-        $this->actingAs($admin)->get(route('activities.create'))->assertOk()->assertSeeText(['Date and time (Manila)', 'Ideal headcount']);
+        $this->actingAs($admin)->get(route('activities.create'))->assertOk()->assertSeeText(['Date and time', 'Ideal headcount']);
 
         $this->post(route('activities.store'), $this->activityData() + [
             'ideal_headcount' => 30,
@@ -218,13 +218,13 @@ class ActivityTest extends TestCase
         ];
     }
 
-    public function test_past_schedule_errors_explain_that_dates_use_manila_time(): void
+    public function test_past_schedule_errors_prompt_for_a_current_or_future_time(): void
     {
         $this->travelTo(Carbon::parse('2020-03-01 23:59:30', 'Asia/Manila'));
         $this->actingAs(User::factory()->create(['role' => 'admin']));
 
         $this->post(route('activities.store'), array_replace($this->activityData(), ['starts_at' => '2020-03-01T23:58']))
-            ->assertSessionHasErrors(['starts_at' => 'Choose a current or future date and time in Manila.']);
+            ->assertSessionHasErrors(['starts_at' => 'Choose a current or future date and time.']);
     }
 
     public function test_activity_details_are_optional_and_invalid_period_filters_are_rejected(): void

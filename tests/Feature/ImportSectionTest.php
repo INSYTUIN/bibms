@@ -78,7 +78,7 @@ class ImportSectionTest extends TestCase
         $this->assertDatabaseCount('data_import_items', 1);
         $this->assertDatabaseHas($table, match ($type) {
             'households' => ['household_no' => 'HH-0048'],
-            'residents' => ['first_name' => 'Maria', 'last_name' => 'Santos'],
+            'residents' => ['first_name' => 'Maria', 'last_name' => 'Santos', 'contact_phone' => '+63 917-555-0123'],
             'emergency' => ['title' => 'Community flood report', 'status' => 'open'],
             'health' => ['resident_id' => (int) $values['resident_id'], 'service_type' => 'consultation'],
             'budgets' => ['name' => 'Community health allocation', 'allocated_cents' => 120050],
@@ -103,7 +103,7 @@ class ImportSectionTest extends TestCase
     {
         return match ($type) {
             'households' => ['household_no' => 'HH-0048', 'purok' => Purok::factory()->create()->reference, 'survey_date' => '2026-01-15'],
-            'residents' => ['household_no' => Household::factory()->create()->household_no, 'first_name' => 'Maria', 'last_name' => 'Santos'],
+            'residents' => ['household_no' => Household::factory()->create()->household_no, 'first_name' => 'Maria', 'last_name' => 'Santos', 'contact_phone' => '+63 917-555-0123'],
             'emergency' => [
                 'title' => 'Community flood report', 'category' => 'flood', 'priority' => 'high', 'location' => 'Purok 1',
                 'description' => 'Rising river water', 'reported_at' => '2020-01-01T14:30',

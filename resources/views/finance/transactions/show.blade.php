@@ -33,7 +33,7 @@
                 <div class="dash-panel-heading"><h2>Void details</h2></div>
                 <dl class="dash-profile-details">
                     <div><dt>Voided by</dt><dd>{{ $transaction->voidedBy?->name ?? 'Staff account unavailable' }}</dd></div>
-                    <div><dt>Voided (Manila)</dt><dd>{{ $transaction->voided_at?->timezone('Asia/Manila')->format('F j, Y · g:i A') }}</dd></div>
+                    <div><dt>Voided at</dt><dd>{{ $transaction->voided_at?->timezone('Asia/Manila')->format('F j, Y · g:i A') }}</dd></div>
                     <div><dt>Reason</dt><dd class="dash-record-prose">{{ $transaction->void_reason }}</dd></div>
                 </dl>
                 <a class="dash-button dash-button-secondary mt-4" href="{{ route('finance.transactions.create') }}">Record replacement entry</a>

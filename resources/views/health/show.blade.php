@@ -30,7 +30,7 @@
             @if ($record->follow_up_on)
                 <dl class="dash-profile-details">
                     <div><dt>Follow-up date</dt><dd>{{ $record->follow_up_on->format('F j, Y') }}</dd></div>
-                    @if ($record->follow_up_completed_at)<div><dt>Completed (Manila)</dt><dd>{{ $record->follow_up_completed_at->timezone('Asia/Manila')->format('F j, Y · g:i A') }}</dd></div>@endif
+                    @if ($record->follow_up_completed_at)<div><dt>Completed at</dt><dd>{{ $record->follow_up_completed_at->timezone('Asia/Manila')->format('F j, Y · g:i A') }}</dd></div>@endif
                 </dl>
                 <form class="mt-4" action="{{ route('health.follow-up.update', $record) }}" method="POST">
                     @csrf
@@ -58,7 +58,7 @@
         </section>
     </div>
     <section class="dash-panel mt-4" aria-labelledby="health-history-title">
-        <div class="dash-panel-heading"><div><h2 id="health-history-title">Record history</h2><p>Earlier visit details and follow-up updates. Most recent first, in Manila time.</p></div></div>
+        <div class="dash-panel-heading"><div><h2 id="health-history-title">Record history</h2><p>Earlier visit details and follow-up updates. Most recent first.</p></div></div>
         <ol class="dash-response-history">
             @forelse ($updates as $update)
                 @php($snapshot = $update->snapshot)

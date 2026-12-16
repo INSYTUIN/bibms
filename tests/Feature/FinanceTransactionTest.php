@@ -369,7 +369,7 @@ class FinanceTransactionTest extends TestCase
 
         $this->actingAs($staff)->get(route('home'))->assertOk()
             ->assertViewHas('financeAllocatedCents', 100000)->assertViewHas('financeAvailableCents', 87655)
-            ->assertSeeText('₱1,000.00')->assertSeeText('₱876.55 available')
+            ->assertSeeText('₱1,000.00')->assertSeeTextInOrder(['Available budget', '₱876.55'])
             ->assertSee('href="'.route('finance.index').'"', false)
             ->assertSeeText('No upcoming activities scheduled.')
             ->assertDontSeeText('385');

@@ -108,7 +108,7 @@ class UserNotifications
                 foreach ($activities as $activity) {
                     $stage = $activity->starts_at->lte(now()->addHour()) ? 'hour' : 'day';
                     $recipients = $this->residents()->when($only, fn (Builder $query): Builder => $query->whereKey($only->id));
-                    $detail = $activity->title.' starts '.$activity->starts_at->timezone('Asia/Manila')->format('M j, Y \a\t g:i A').' (Manila).';
+                    $detail = $activity->title.' starts '.$activity->starts_at->timezone('Asia/Manila')->format('M j, Y \a\t g:i A').'.';
                     $sent += $this->deliver($recipients, 'activity', $activity->id,
                         'activity:'.$activity->id.':'.$activity->starts_at->timestamp.':'.$stage, null, $detail);
                 }
@@ -201,6 +201,17 @@ class UserNotifications
             ? EmergencyIncidentUpdate::query()->where('emergency_incident_id', $parentId)->select('id')
             : HealthAppointmentUpdate::query()->where('health_appointment_id', $parentId)->select('id');
         $this->visible($user)->where('kind', $kind)->whereIn('source_id', $sources)->whereNull('read_at')->toBase()->update(['read_at' => now()]);
+    }
+
+    public function displayMessage(DatabaseNotification $notification): string
+    {
+        $message = $notification->data['message'];
+
+        if ($notification->kind === 'activity' && str_ends_with($message, ' (Manila).')) {
+            return Str::chopEnd($message, ' (Manila).').'.';
+        }
+
+        return $message;
     }
 
     public function destination(DatabaseNotification $notification): string

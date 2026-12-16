@@ -178,9 +178,9 @@ final class Report
         return match ($this->type) {
             'puroks' => ['Purok ID', 'Purok', 'Current households', 'Current residents', 'Household registrations in period', 'Resident registrations in period'],
             'evacuations' => ['Center ID', 'Center', 'Location', 'Current status', 'Capacity', 'Arrivals in period', 'Departures in period', 'Currently inside'],
-            'households' => ['Household no.', 'Purok', 'Date of survey', 'Current residents', 'Registered (Manila)', 'Purok ID', 'Househead'],
-            'residents' => ['Resident name', 'Household no.', 'Purok', 'Sex', 'Registered (Manila)', 'Resident ID', 'Purok ID'],
-            'emergency' => ['Reference', 'Title', 'Category', 'Priority', 'Current status', 'Location', 'Reported (Manila)', 'Resolved (Manila)'],
+            'households' => ['Household no.', 'Purok', 'Date of survey', 'Current residents', 'Registered at', 'Purok ID', 'Househead'],
+            'residents' => ['Resident name', 'Household no.', 'Purok', 'Sex', 'Registered at', 'Resident ID', 'Purok ID'],
+            'emergency' => ['Reference', 'Title', 'Category', 'Priority', 'Current status', 'Location', 'Reported at', 'Resolved at'],
             'health' => ['Reference', 'Resident name', 'Household no.', 'Visit date', 'Service', 'Follow-up date', 'Current follow-up status'],
             'finance' => ['Reference', 'Transaction date', 'Type', 'Description', 'Payer / payee', 'Receipt / voucher', 'Budget', 'Amount (PHP)', 'Current status'],
         };

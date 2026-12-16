@@ -1,7 +1,7 @@
 @if ($errors->any())
     <div class="alert alert-danger" role="alert">Please check the highlighted fields and try again.</div>
 @endif
-<p class="dash-form-intro">Dates and times are in Asia/Manila. Household and contact details are optional.</p>
+<p class="dash-form-intro">Household and contact details are optional.</p>
 <div class="dash-field-grid">
     @foreach (['title' => ['Incident title', 150], 'location' => ['Incident location', 255]] as $field => [$label, $max])
         <div class="dash-field-wide">
@@ -29,7 +29,7 @@
                value="{{ old('reported_at', $incident->reported_at?->timezone('Asia/Manila')->format('Y-m-d\TH:i')) }}"
                max="{{ now('Asia/Manila')->format('Y-m-d\TH:i') }}"
                aria-invalid="{{ $errors->has('reported_at') ? 'true' : 'false' }}" aria-describedby="reported-at-help{{ $errors->has('reported_at') ? ' reported-at-error' : '' }}">
-        <div class="form-text" id="reported-at-help">Enter the time the incident was reported, in Manila time.</div>
+        <div class="form-text" id="reported-at-help">Enter the date and time the incident was reported.</div>
         @error('reported_at')<div class="invalid-feedback" id="reported-at-error">{{ $message }}</div>@enderror
     </div>
     <div>

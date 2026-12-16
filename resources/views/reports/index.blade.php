@@ -26,5 +26,5 @@
             </a>
         @endforeach
     </div>
-    <p class="report-note">Reports use live registered records. Choose a date range in each report. Times are shown in Asia/Manila.</p>
+    <p class="report-note">Reports use live registered records. Choose a date range in each report.</p>
 @endsection

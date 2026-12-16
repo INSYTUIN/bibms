@@ -77,7 +77,7 @@ class HealthAppointmentController extends Controller
         ]);
         $scheduledAt = isset($data['scheduled_at']) ? Carbon::createFromFormat('!Y-m-d\TH:i', $data['scheduled_at'], 'Asia/Manila')->utc() : null;
         if ($scheduledAt && $scheduledAt->lte(now())) {
-            throw ValidationException::withMessages(['scheduled_at' => 'Choose a future appointment time in Manila.']);
+            throw ValidationException::withMessages(['scheduled_at' => 'Choose a future appointment time.']);
         }
         DB::transaction(function () use ($request, $appointment, $data, $scheduledAt): void {
             $record = HealthAppointment::query()->lockForUpdate()->findOrFail($appointment->id);

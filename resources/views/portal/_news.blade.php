@@ -20,5 +20,5 @@
     </ul>
 @endif
 <p class="portal-news-note">Via Google News · Davao del Sur &amp; Mindanao
-    @if ($news['fetched_at']) · Retrieved {{ \Carbon\CarbonImmutable::parse($news['fetched_at'])->timezone('Asia/Manila')->format('M j, g:i A') }} (Manila)@endif
+    @if ($news['fetched_at']) · Retrieved {{ \Carbon\CarbonImmutable::parse($news['fetched_at'])->timezone('Asia/Manila')->format('M j, g:i A') }}@endif
 </p>

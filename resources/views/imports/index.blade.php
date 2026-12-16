@@ -41,7 +41,7 @@
                     <p>sex: {{ implode(', ', \App\Models\Resident::SEX_OPTIONS) }}. civil_status: {{ implode(', ', \App\Models\Resident::CIVIL_STATUS_OPTIONS) }}.</p>
                     @break
                 @case('emergency')
-                    <p>Required: title, category, priority, location, description, reported_at. If linking a household, use its registered ID such as HH-0001. Other values are optional. reported_at uses Manila time, for example <code>2026-01-31T14:30</code>. Imported incidents start as Open.</p>
+                    <p>Required: title, category, priority, location, description, reported_at. If linking a household, use its registered ID such as HH-0001. Other values are optional. Use a date and time for reported_at, for example <code>2026-01-31T14:30</code>. Imported incidents start as Open.</p>
                     <p>category: {{ implode(', ', array_keys(\App\Models\EmergencyIncident::CATEGORY_LABELS)) }}. priority: {{ implode(', ', array_keys(\App\Models\EmergencyIncident::PRIORITY_LABELS)) }}.</p>
                     @break
                 @case('health')

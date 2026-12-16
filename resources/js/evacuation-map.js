@@ -3,6 +3,7 @@ import 'leaflet/dist/leaflet.css';
 import markerImage from 'leaflet/dist/images/marker-icon.png';
 import markerRetinaImage from 'leaflet/dist/images/marker-icon-2x.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
+import { addResidentDirections } from './evacuation-directions';
 
 const barangayArea = [6.73, 125.36];
 const maxLatitude = 85.051129;
@@ -18,7 +19,7 @@ const pinIcon = L.icon({
 });
 
 function coordinates(latitude, longitude) {
-    if (latitude === '' || longitude === '') return null;
+    if (latitude == null || longitude == null || latitude === '' || longitude === '') return null;
 
     const lat = Number(latitude);
     const lng = Number(longitude);
@@ -60,7 +61,7 @@ function addPicker(map, node) {
     showPin(true);
 }
 
-function addCenterPins(map, node) {
+function addCenterPins(map, node, trackCenter) {
     const points = [];
     for (const center of JSON.parse(node.dataset.pins)) {
         const position = coordinates(center.latitude, center.longitude);
@@ -68,8 +69,19 @@ function addCenterPins(map, node) {
         points.push(position);
         const caption = document.createElement('span');
         caption.textContent = center.name + (center.open ? ' · Open' : ' · Closed to arrivals');
+        let popup = caption;
+        if (trackCenter) {
+            popup = document.createElement('div');
+            const trackButton = document.createElement('button');
+            trackButton.className = 'dash-button dash-button-primary mt-2';
+            trackButton.type = 'button';
+            trackButton.textContent = 'Track';
+            trackButton.setAttribute('aria-label', 'Track directions to ' + center.name);
+            trackButton.addEventListener('click', () => trackCenter(center.name, position));
+            popup.append(caption, document.createElement('br'), trackButton);
+        }
         L.marker(position, { icon: pinIcon, title: center.name, alt: center.name })
-            .bindPopup(caption).addTo(map);
+            .bindPopup(popup).addTo(map);
     }
     if (points.length === 1) {
         map.setView(points[0], 16);
@@ -97,6 +109,8 @@ document.querySelectorAll('[data-evacuation-map]').forEach(node => {
     if (node.hasAttribute('data-map-picker')) {
         addPicker(map, node);
     } else {
-        addCenterPins(map, node);
+        const directions = node.closest('[data-evacuation-directions]');
+        const trackCenter = directions ? addResidentDirections(L, map, directions, coordinates) : null;
+        addCenterPins(map, node, trackCenter);
     }
 });

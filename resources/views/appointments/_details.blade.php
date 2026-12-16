@@ -2,7 +2,7 @@
     <div class="dash-panel-heading"><h2>{{ \App\Models\HealthRecord::SERVICE_LABELS[$appointment->service_type] }}</h2><span class="dash-status">{{ $appointment::STATUS_LABELS[$appointment->status] }}</span></div>
     <dl class="dash-profile-details">
         <div><dt>Preferred date</dt><dd>{{ $appointment->preferred_date->format('M j, Y') }} · {{ $appointment::PERIOD_LABELS[$appointment->preferred_period] }}</dd></div>
-        <div><dt>Confirmed schedule (Manila)</dt><dd>{{ $appointment->scheduled_at?->timezone('Asia/Manila')->format('M j, Y, g:i A') ?? 'Not yet confirmed' }}</dd></div>
+        <div><dt>Confirmed schedule</dt><dd>{{ $appointment->scheduled_at?->timezone('Asia/Manila')->format('M j, Y, g:i A') ?? 'Not yet confirmed' }}</dd></div>
         <div><dt>Contact number</dt><dd>{{ $appointment->contact_phone }}</dd></div>
         <div><dt>Reason for visit</dt><dd class="dash-record-prose">{{ $appointment->appointment_reason ?? 'Not provided' }}</dd></div>
     </dl>

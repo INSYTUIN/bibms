@@ -29,19 +29,27 @@
         <x-record-filter-select name="status" label="Status" :options="\App\Models\EmergencyIncident::STATUS_LABELS" :selected="$status" placeholder="All statuses" />
         <x-record-filter-select name="priority" label="Priority" :options="\App\Models\EmergencyIncident::PRIORITY_LABELS" :selected="$priority" placeholder="All priorities" />
         <x-record-filter-select name="category" label="Category" :options="\App\Models\EmergencyIncident::CATEGORY_LABELS" :selected="$filters['category'] ?? null" placeholder="All categories" />
+        <x-record-filter-select name="purok_id" label="Purok" :options="$puroks" :selected="$filters['purok_id'] ?? null" placeholder="All puroks" />
         <x-record-date-filters :$filters label="Reported" />
         <x-record-filter-select name="sort" label="Sort by" :options="$order->labels()" :selected="$filters['sort'] ?? null" />
         <button class="dash-button dash-button-primary" type="submit">Search</button>
         @if (array_filter($filters, 'filled'))<a class="dash-button dash-button-secondary" href="{{ route('emergency.index') }}">Clear filters</a>@endif
     </form>
+    <x-chart-disclosure title="Emergency charts" class="mb-4">
+        <p class="text-muted small">Charts reflect the filters above. Purok counts use the household linked to each incident.</p>
+        <div class="dash-insights-grid">
+            <x-record-breakdown-chart title="Incidents by Purok" :counts="$purokCounts" />
+            <x-record-breakdown-chart title="Incidents by category" :counts="$categoryCounts" :labels="\App\Models\EmergencyIncident::CATEGORY_LABELS" />
+        </div>
+    </x-chart-disclosure>
     <x-delete-selection type="emergency" />
     <section class="dash-panel dash-register-panel" aria-label="Incident records">
         <div class="dash-register-summary"><x-bibms-icon name="shield" /><span><strong>{{ number_format($incidents->total()) }}</strong> {{ $incidents->total() === 1 ? 'incident' : 'incidents' }} listed</span></div>
         @if ($incidents->isNotEmpty())
             <div class="table-responsive" role="region" aria-label="Incident records" tabindex="0">
                 <table class="table dash-register-table">
-                    <caption class="visually-hidden">Incident reference, title, location, priority, status, and reported time in Manila.</caption>
-                    <thead><tr>@can('delete-records')<th scope="col" data-delete-for="delete-emergency" hidden>Select</th>@endcan<th scope="col">Incident</th><th scope="col">Location</th><th scope="col">Priority</th><th scope="col">Status</th><th scope="col">Reported (Manila)</th></tr></thead>
+                    <caption class="visually-hidden">Incident reference, title, location, priority, status, and reported time.</caption>
+                    <thead><tr>@can('delete-records')<th scope="col" data-delete-for="delete-emergency" hidden>Select</th>@endcan<th scope="col">Incident</th><th scope="col">Location</th><th scope="col">Priority</th><th scope="col">Status</th><th scope="col">Reported at</th></tr></thead>
                     <tbody>
                         @foreach ($incidents as $incident)
                             <tr>

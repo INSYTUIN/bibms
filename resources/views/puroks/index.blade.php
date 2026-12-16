@@ -26,31 +26,33 @@
     @include('households.partials.review')
 
     @if ($purokCount)
-        <section class="row g-3 mb-4" aria-label="Purok rankings">
-            @foreach ($rankings as $relation => $ranking)
-                <div class="col-12 col-lg-6">
-                    <article class="dash-panel h-100">
-                        <h2 class="h5">{{ $ranking['label'] }}</h2>
-                        @if ($ranking['puroks']->isEmpty())
-                            <p class="text-muted mb-0">No {{ $relation }} registered yet.</p>
-                        @else
-                            @php($countField = $relation.'_count')
-                            <dl class="dash-live-chart my-3" aria-label="{{ $ranking['label'] }}">
-                                @foreach ($ranking['puroks'] as $rankedPurok)
-                                    <div class="dash-live-chart-row">
-                                        <dt><a class="dash-record-link" href="{{ route('puroks.show', $rankedPurok) }}">{{ $rankedPurok->name }}</a></dt>
-                                        <dd>
-                                            <span class="dash-live-chart-track" aria-hidden="true"><span class="dash-live-chart-bar" style="width: {{ round($rankedPurok->$countField / $ranking['puroks']->first()->$countField * 100, 2) }}%"></span></span>
-                                            <span>{{ number_format($rankedPurok->$countField) }}</span>
-                                        </dd>
-                                    </div>
-                                @endforeach
-                            </dl>
-                        @endif
-                    </article>
-                </div>
-            @endforeach
-        </section>
+        <x-chart-disclosure title="Purok charts" class="mb-4">
+            <section class="row g-3" aria-label="Purok rankings">
+                @foreach ($rankings as $relation => $ranking)
+                    <div class="col-12 col-lg-6">
+                        <article class="dash-panel h-100">
+                            <h2 class="h5">{{ $ranking['label'] }}</h2>
+                            @if ($ranking['puroks']->isEmpty())
+                                <p class="text-muted mb-0">No {{ $relation }} registered yet.</p>
+                            @else
+                                @php($countField = $relation.'_count')
+                                <dl class="dash-live-chart my-3" aria-label="{{ $ranking['label'] }}">
+                                    @foreach ($ranking['puroks'] as $rankedPurok)
+                                        <div class="dash-live-chart-row">
+                                            <dt><a class="dash-record-link" href="{{ route('puroks.show', $rankedPurok) }}">{{ $rankedPurok->name }}</a></dt>
+                                            <dd>
+                                                <span class="dash-live-chart-track" aria-hidden="true"><span class="dash-live-chart-bar" style="width: {{ round($rankedPurok->$countField / $ranking['puroks']->first()->$countField * 100, 2) }}%"></span></span>
+                                                <span>{{ number_format($rankedPurok->$countField) }}</span>
+                                            </dd>
+                                        </div>
+                                    @endforeach
+                                </dl>
+                            @endif
+                        </article>
+                    </div>
+                @endforeach
+            </section>
+        </x-chart-disclosure>
     @endif
 
     @if ($purokCount || array_filter($filters))

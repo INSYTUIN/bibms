@@ -26,6 +26,8 @@ class Activity extends Model
         'other' => ['label' => 'Other activity', 'icon' => 'calendar', 'tone' => 'blue'],
     ];
 
+    public const DEFAULT_IDEAL_HEADCOUNT = 20;
+
     public const HEADCOUNT_RULES = ['nullable', 'integer', 'between:1,4294967295'];
 
     protected function casts(): array

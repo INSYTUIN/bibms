@@ -24,7 +24,11 @@ class NotificationController extends Controller
             ->orderByDesc('created_at')->orderByDesc('id')->paginate(20)->withQueryString();
         $unread = $notifications->visible($user)->whereNull('read_at')->count();
 
-        return view('notifications.index', compact('items', 'unread', 'filter'));
+        $displayMessages = $items->getCollection()->mapWithKeys(fn (DatabaseNotification $notification): array => [
+            $notification->id => $notifications->displayMessage($notification),
+        ]);
+
+        return view('notifications.index', compact('items', 'unread', 'filter', 'displayMessages'));
     }
 
     public function feed(Request $request, UserNotifications $notifications): JsonResponse
@@ -36,7 +40,7 @@ class NotificationController extends Controller
             'unread' => $notifications->visible($user)->whereNull('read_at')->count(),
             'items' => $notifications->visible($user)->orderByRaw('CASE WHEN read_at IS NULL THEN 0 ELSE 1 END')
                 ->orderByDesc('created_at')->orderByDesc('id')->limit(8)->get()->map(fn (DatabaseNotification $notification): array => [
-                    'id' => $notification->id, 'title' => $notification->data['title'], 'message' => $notification->data['message'],
+                    'id' => $notification->id, 'title' => $notification->data['title'], 'message' => $notifications->displayMessage($notification),
                     'time' => $notification->created_at->timezone('Asia/Manila')->format('M j, g:i A'),
                     'unread' => $notification->read_at === null, 'open_url' => route('notifications.open', $notification->id),
                 ]),

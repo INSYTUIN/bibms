@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\EvacuationAttendance;
 use App\Models\EvacuationCenter;
-use App\Models\EvacuationStay;
 use App\RecordDateRange;
 use App\RecordOrder;
 use App\RegistrationQrCode;
@@ -51,10 +50,7 @@ class EvacuationCenterController extends Controller
             default => null,
         };
         $centers = $order->apply($query, $filters['sort'] ?? null)->paginate(15)->withQueryString();
-        $totals = [
-            'Open centers' => EvacuationCenter::where('is_open', true)->count(),
-            'Current evacuees' => EvacuationStay::whereNull('checked_out_at')->count(),
-        ];
+        $totals = $attendance->overviewTotals();
         $daily = $attendance->dailyTotals();
 
         return view('evacuations.index', compact('centers', 'totals', 'daily', 'search', 'order', 'filters'));

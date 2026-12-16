@@ -79,6 +79,15 @@ class EvacuationAttendance
         }, 3);
     }
 
+    /** @return array<string, int> */
+    public function overviewTotals(): array
+    {
+        return [
+            'Open centers' => EvacuationCenter::where('is_open', true)->count(),
+            'Current evacuees' => EvacuationStay::whereNull('checked_out_at')->count(),
+        ];
+    }
+
     /** @return list<array{date: string, arrivals: int, departures: int}> */
     public function dailyTotals(?EvacuationCenter $center = null): array
     {

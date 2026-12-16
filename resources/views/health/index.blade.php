@@ -30,11 +30,19 @@
                 @foreach (\App\Models\HealthRecord::FILTER_LABELS as $value => $label)<option value="{{ $value }}" @selected($followUp === $value)>{{ $label }}</option>@endforeach
             </select>
         </div>
+        <x-record-filter-select name="purok_id" label="Purok" :options="$puroks" :selected="$filters['purok_id'] ?? null" placeholder="All puroks" />
         <x-record-date-filters :$filters label="Visit date" />
         <x-record-filter-select name="sort" label="Sort by" :options="$order->labels()" :selected="$filters['sort'] ?? null" />
         <button class="dash-button dash-button-primary" type="submit">Search</button>
         @if (array_filter($filters))<a class="dash-button dash-button-secondary" href="{{ route('health.index') }}">Clear filters</a>@endif
     </form>
+    <x-chart-disclosure title="Health service charts" class="mb-4">
+        <p class="text-muted small">Charts reflect the filters above. Purok counts use each resident’s current household.</p>
+        <div class="dash-insights-grid">
+            <x-record-breakdown-chart title="Visits by Purok" :counts="$purokCounts" />
+            <x-record-breakdown-chart title="Visits by service" :counts="$serviceCounts" :labels="\App\Models\HealthRecord::SERVICE_LABELS" />
+        </div>
+    </x-chart-disclosure>
     <x-delete-selection type="health" />
     <section class="dash-panel dash-register-panel" aria-label="Health visit records">
         <div class="dash-register-summary"><x-bibms-icon name="heart" /><span><strong>{{ number_format($records->total()) }}</strong> {{ $records->total() === 1 ? 'visit' : 'visits' }} listed</span></div>

@@ -217,8 +217,24 @@ class SpreadsheetFileTest extends TestCase
             'formula csv' => ['records.csv', $header.'HH,One,=1+1,'],
             'dde formula' => ['records.csv', $header.'HH,One,@SUM(1),'],
             'oversized cell' => ['records.csv', $header.'HH,One,'.str_repeat('a', 10001).','],
+            'unclosed quote' => ['records.csv', $header.'HH-0001,One,2026-01-15,"09123456789'],
             'too many rows' => ['records.csv', $header.str_repeat("HH,One,Road,\n", 201)],
         ];
+    }
+
+    public function test_utf8_bom_is_supported_before_a_quoted_csv_header(): void
+    {
+        $purok = Purok::factory()->create(['name' => 'One']);
+        $content = "\xEF\xBB\xBF\"household_no\",\"purok\",\"survey_date\"\r\n\"HH-0013\",\"One\",\"2026-01-15\"\r\n";
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+
+        $this->post(route('imports.store'), ['type' => 'households', 'file' => UploadedFile::fake()->createWithContent('records.csv', $content)])
+            ->assertSessionHasNoErrors();
+
+        $import = DataImport::query()->sole();
+        $this->assertSame('ready', $import->status);
+        $this->post(route('imports.confirm', $import))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('households', ['household_no' => 'HH-0013', 'purok_id' => $purok->id]);
     }
 
     public function test_reordered_csv_with_blank_rows_and_a_legacy_household_phone_column_is_supported(): void

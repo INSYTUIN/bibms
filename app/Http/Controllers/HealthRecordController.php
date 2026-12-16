@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Messaging;
 use App\Models\HealthRecord;
+use App\Models\Purok;
 use App\Models\Resident;
+use App\OperationsStatistics;
 use App\RecordDateRange;
 use App\RecordOrder;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,7 +20,7 @@ use Illuminate\View\View;
 
 class HealthRecordController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, OperationsStatistics $statistics): View
     {
         $order = new RecordOrder([
             'newest' => ['Most recent visit', ['visited_on' => 'desc', 'id' => 'desc']],
@@ -27,6 +29,7 @@ class HealthRecordController extends Controller
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'resident_id' => ['nullable', 'integer', 'exists:residents,id'],
+            'purok_id' => ['bail', 'nullable', 'integer', 'min:1', 'exists:puroks,id'],
             'service_type' => ['nullable', Rule::in(array_keys(HealthRecord::SERVICE_LABELS))],
             'follow_up' => ['nullable', Rule::in(array_keys(HealthRecord::FILTER_LABELS))],
             'sort' => ['nullable', $order->rule()],
@@ -39,6 +42,9 @@ class HealthRecordController extends Controller
         $query = HealthRecord::query()->with('resident.household');
         if ($selectedResident) {
             $query->whereBelongsTo($selectedResident);
+        }
+        if (isset($filters['purok_id'])) {
+            $query->whereHas('resident.household', fn (Builder $household): Builder => $household->where('purok_id', $filters['purok_id']));
         }
         if ($serviceType !== null) {
             $query->where('service_type', $serviceType);
@@ -66,12 +72,12 @@ class HealthRecordController extends Controller
             });
         }
         RecordDateRange::apply($query, 'visited_on', $filters);
+        ['purokCounts' => $purokCounts, 'serviceCounts' => $serviceCounts] = $statistics->healthBreakdown($query);
+        $puroks = Purok::query()->pluck('name', 'id')->sort(SORT_NATURAL | SORT_FLAG_CASE);
         $records = $order->apply($query, $filters['sort'] ?? null)->paginate(10)->withQueryString();
-        $recordCount = HealthRecord::count();
-        $pendingCount = HealthRecord::pendingFollowUps()->count();
-        $overdueCount = HealthRecord::pendingFollowUps()->where('follow_up_on', '<', now('Asia/Manila')->toDateString())->count();
+        ['recordCount' => $recordCount, 'pendingCount' => $pendingCount, 'overdueCount' => $overdueCount] = $statistics->healthTotals();
 
-        return view('health.index', compact('records', 'search', 'serviceType', 'followUp', 'selectedResident', 'recordCount', 'pendingCount', 'overdueCount', 'filters', 'order'));
+        return view('health.index', compact('records', 'search', 'serviceType', 'followUp', 'selectedResident', 'recordCount', 'pendingCount', 'overdueCount', 'purokCounts', 'serviceCounts', 'puroks', 'filters', 'order'));
     }
 
     public function create(Request $request): View

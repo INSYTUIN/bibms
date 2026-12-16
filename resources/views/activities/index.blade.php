@@ -3,7 +3,7 @@
 @section('breadcrumb', 'Community activities')
 @section('content')
     <header class="dash-page-heading">
-        <div><p class="dash-eyebrow">Ahead in the community</p><h1>Community activities<span>.</span></h1><p class="dash-page-description">Barangay schedules and venues. All dates and times are in Manila.</p></div>
+        <div><p class="dash-eyebrow">Ahead in the community</p><h1>Community activities<span>.</span></h1><p class="dash-page-description">Barangay schedules and venues.</p></div>
         @can('manage-activities')<a class="dash-button dash-button-primary" href="{{ route('activities.create') }}"><x-bibms-icon name="plus" /> Add activity</a>@endcan
     </header>
     @if (session('success'))<div class="alert alert-success" role="status">{{ session('success') }}</div>@endif

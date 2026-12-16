@@ -62,7 +62,7 @@ class ActivityController extends Controller
         ]);
         $startsAt = CarbonImmutable::createFromFormat('!Y-m-d\TH:i', $data['starts_at'], 'Asia/Manila')->utc();
         if ($startsAt->lt(now('UTC')->startOfMinute())) {
-            throw ValidationException::withMessages(['starts_at' => 'Choose a current or future date and time in Manila.']);
+            throw ValidationException::withMessages(['starts_at' => 'Choose a current or future date and time.']);
         }
         $data['starts_at'] = $startsAt;
         DB::transaction(function () use ($request, $data): void {

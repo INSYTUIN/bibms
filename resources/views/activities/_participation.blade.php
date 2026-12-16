@@ -1,18 +1,15 @@
+@php($headcount = $activity->ideal_headcount ?? $activity::DEFAULT_IDEAL_HEADCOUNT)
 <div class="activity-participation">
     <div class="activity-participation-stats">
         <strong>{{ number_format($activity->participants_count) }} joined</strong>
-        @if ($activity->ideal_headcount)
-            <span>Goal {{ number_format($activity->ideal_headcount) }}</span>
-            @if ($activity->participants_count >= $activity->ideal_headcount)
-                <span class="activity-joined">Goal reached</span>
-            @endif
+        <span>Goal {{ number_format($headcount) }}{{ $activity->ideal_headcount === null ? ' (default)' : '' }}</span>
+        @if ($activity->participants_count >= $headcount)
+            <span class="activity-joined">Goal reached</span>
         @endif
     </div>
-    @if ($activity->ideal_headcount)
-        <progress class="activity-progress" value="{{ min($activity->participants_count, $activity->ideal_headcount) }}"
-                  max="{{ $activity->ideal_headcount }}" aria-label="Signups for {{ $activity->title }}"
-                  aria-valuetext="{{ number_format($activity->participants_count) }} joined, goal {{ number_format($activity->ideal_headcount) }}"></progress>
-    @endif
+    <progress class="activity-progress" value="{{ min($activity->participants_count, $headcount) }}"
+              max="{{ $headcount }}" aria-label="Signups for {{ $activity->title }}"
+              aria-valuetext="{{ number_format($activity->participants_count) }} joined, goal {{ number_format($headcount) }}"></progress>
     @can('access-portal')
         @if ($activity->has_joined)
             <span class="activity-joined">You joined</span>

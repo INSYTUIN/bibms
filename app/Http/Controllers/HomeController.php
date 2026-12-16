@@ -2,68 +2,110 @@
 
 namespace App\Http\Controllers;
 
+use App\EvacuationAttendance;
 use App\Models\Activity;
 use App\Models\Announcement;
-use App\Models\Budget;
 use App\Models\EmergencyIncident;
-use App\Models\FinanceTransaction;
+use App\Models\HealthAppointment;
 use App\Models\HealthRecord;
 use App\Models\Household;
 use App\Models\Purok;
-use App\Models\Resident;
-use Illuminate\Contracts\Support\Renderable;
+use App\OperationsStatistics;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class HomeController extends Controller
 {
-    /**
-     * Create a new controller instance.
-     *
-     * @return void
-     */
     public function __construct()
     {
         $this->middleware('auth');
     }
 
-    /**
-     * Show the application dashboard.
-     *
-     * @return Renderable
-     */
-    public function index(Request $request): View|RedirectResponse
+    public function index(Request $request, OperationsStatistics $statistics, EvacuationAttendance $attendance): View|RedirectResponse
     {
-        if ($request->user()->can('access-portal')) {
+        $user = $request->user();
+        if ($user->can('access-portal')) {
             return redirect()->route('portal.index');
         }
-        if ($request->user()->role === 'pending' && $request->user()->accessRequest()->exists()) {
+        if ($user->role === 'pending' && $user->accessRequest()->exists()) {
             return redirect()->route('resident-access.status');
         }
 
-        $latestAnnouncements = $request->user()->can('view-announcements')
-            ? Announcement::query()->visibleTo($request->user())->published()->with('images')->latest('published_at')->orderByDesc('id')->limit(3)->get()
-            : collect();
-        $upcomingActivities = $request->user()->can('view-activities')
-            ? Activity::upcoming()->orderBy('starts_at')->orderBy('id')->limit(5)->get()
-            : collect();
-        $financeYear = now('Asia/Manila')->year;
-        $financeAllocatedCents = $request->user()->can('access-finance') ? (int) Budget::query()->where('fiscal_year', $financeYear)->sum('allocated_cents') : null;
-        $financeExpenseCents = $request->user()->can('access-finance') ? (int) FinanceTransaction::postedExpenses()->forYear($financeYear)->sum('amount_cents') : null;
-        $financeAvailableCents = $financeAllocatedCents === null ? null : $financeAllocatedCents - $financeExpenseCents;
-        $healthRecordCount = $request->user()->can('access-health') ? HealthRecord::count() : null;
-        $pendingHealthFollowUps = $request->user()->can('access-health') ? HealthRecord::pendingFollowUps()->count() : null;
-        $activeIncidentCount = $request->user()->can('access-emergency') ? EmergencyIncident::query()->whereIn('status', ['open', 'responding'])->count() : null;
-        $canViewHouseholds = $request->user()->can('view-households');
-        $residentCount = $request->user()->can('view-residents') ? Resident::count() : null;
-        $householdCount = $canViewHouseholds ? Household::count() : null;
-        $householdsByPurok = $canViewHouseholds
-            ? Purok::query()->select(['id', 'name'])->withCount('households as total')->orderBy('name')->get()
-            : collect();
-        $purokCount = $householdsByPurok->count();
-        $largestPurokCount = max(1, (int) $householdsByPurok->max('total'));
+        $overview = [
+            'latestAnnouncements' => $user->can('view-announcements')
+                ? Announcement::query()->visibleTo($user)->published()->with('images')->latest('published_at')->orderByDesc('id')->limit(3)->get()
+                : collect(),
+            'upcomingActivities' => $user->can('view-activities')
+                ? Activity::upcoming()->orderBy('starts_at')->orderBy('id')->limit(5)->get()
+                : collect(),
+            'purokCount' => 0,
+            'activeIncidentCount' => null,
+            'healthRecordCount' => null,
+            'financeAllocatedCents' => null,
+            'financeAvailableCents' => null,
+        ];
 
-        return view('home', compact('latestAnnouncements', 'upcomingActivities', 'financeYear', 'financeAllocatedCents', 'financeAvailableCents', 'healthRecordCount', 'pendingHealthFollowUps', 'activeIncidentCount', 'residentCount', 'householdCount', 'householdsByPurok', 'purokCount', 'largestPurokCount'));
+        if ($user->can('view-households')) {
+            $overview += $this->purokStatistics($user->can('view-residents'));
+            $overview['purokCount'] = $overview['householdsByPurok']->count();
+        }
+
+        if ($user->can('access-emergency')) {
+            $statusCounts = $statistics->incidentStatusCounts();
+            $overview['activeIncidentCount'] = (int) ($statusCounts['open'] ?? 0) + (int) ($statusCounts['responding'] ?? 0);
+            $overview['incidentStatusCounts'] = $statusCounts;
+            $overview['emergencyBreakdown'] = $statistics->emergencyBreakdown(EmergencyIncident::query());
+            $overview['evacuationTotals'] = $attendance->overviewTotals();
+            $overview['evacuationDaily'] = $attendance->dailyTotals();
+        }
+
+        if ($user->can('access-health')) {
+            ['recordCount' => $recordCount, 'pendingCount' => $pendingCount, 'overdueCount' => $overdueCount] = $statistics->healthTotals();
+            $overview['healthRecordCount'] = $recordCount;
+            $overview['pendingHealthFollowUps'] = $pendingCount;
+            $overview['overdueHealthFollowUps'] = $overdueCount;
+            $overview['healthBreakdown'] = $statistics->healthBreakdown(HealthRecord::query());
+            $overview['appointmentStatusCounts'] = HealthAppointment::query()->select('status as label')->selectRaw('COUNT(*) as total')
+                ->groupBy('status')->orderByDesc('total')->orderBy('label')->toBase()->get();
+        }
+
+        if ($user->can('access-finance')) {
+            $overview['financeYear'] = now('Asia/Manila')->year;
+            $finance = $statistics->financeTotals($overview['financeYear']);
+            $overview['financeAllocatedCents'] = $finance['allocated'];
+            $overview['financeCollectionCents'] = $finance['collections'];
+            $overview['financeExpenseCents'] = $finance['expenses'];
+            $overview['financeAvailableCents'] = $finance['available'];
+        }
+
+        return view('home', $overview);
+    }
+
+    private function purokStatistics(bool $canViewResidents): array
+    {
+        $puroks = Purok::query()->select(['id', 'name'])
+            ->withCount($canViewResidents ? ['households', 'residents'] : ['households'])
+            ->get()->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE);
+        $householdsByPurok = $puroks->sortByDesc('households_count')->map(fn (Purok $purok): object => (object) [
+            'label' => $purok->name,
+            'total' => $purok->households_count,
+            'url' => route('puroks.show', $purok),
+        ]);
+        $residentsByPurok = $canViewResidents
+            ? $puroks->sortByDesc('residents_count')->map(fn (Purok $purok): object => (object) [
+                'label' => $purok->name,
+                'total' => $purok->residents_count,
+                'url' => route('puroks.show', $purok),
+            ])
+            : collect();
+
+        return [
+            'householdCount' => (int) $puroks->sum('households_count'),
+            'residentCount' => $canViewResidents ? (int) $puroks->sum('residents_count') : null,
+            'emptyHouseholdCount' => Household::query()->doesntHave('residents')->count(),
+            'householdsByPurok' => $householdsByPurok,
+            'residentsByPurok' => $residentsByPurok,
+        ];
     }
 }

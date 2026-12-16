@@ -43,8 +43,21 @@ class SpreadsheetFile
     {
         $input = fopen($path, 'r');
         try {
+            if (fread($input, 3) !== "\xEF\xBB\xBF") {
+                rewind($input);
+            }
+
+            $field = '(?:[ \t]*+"(?:[^"]++|"")*+"[ \t]*+|[^,"\r\n]*+)';
+            $recordPattern = '/\A'.$field.'(?:,'.$field.')*+(?:\r\n|\n|\r)?\z/';
             $rows = [];
-            while (($row = fgetcsv($input, 1048577, ',', '"', '')) !== false) {
+            $offset = ftell($input);
+            while (($row = fgetcsv($input, null, ',', '"', '')) !== false) {
+                $end = ftell($input);
+                $record = stream_get_contents($input, $end - $offset, $offset);
+                if ($record === false || preg_match($recordPattern, $record) !== 1) {
+                    throw new InvalidArgumentException('The CSV has an incorrectly quoted cell. Check the quotation marks or export a fresh CSV.');
+                }
+                $offset = $end;
                 $rows[] = $row;
                 if (count($rows) > self::MAX_ROWS + 1 || count($row) > self::MAX_COLUMNS) {
                     throw new InvalidArgumentException('Use at most 200 data rows and 32 columns in a single upload.');
@@ -221,7 +234,8 @@ class SpreadsheetFile
                 if (! mb_check_encoding($value, 'UTF-8') || mb_strlen($value) > 10000 || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', $value)) {
                     throw new InvalidArgumentException('A cell has invalid text or exceeds 10,000 characters. Use UTF-8 text and shorter values.');
                 }
-                if (preg_match('/^[=+@\x{FEFF}-]/u', $value) && ! preg_match('/^[+-]?[0-9]+(?:\.[0-9]+)?$/', $value)) {
+                $internationalPhone = $headers[$index] === 'contact_phone' && preg_match('/^\+(?=.*[0-9])[0-9 ()-]+$/D', $value);
+                if (! $internationalPhone && preg_match('/^[=+@\x{FEFF}-]/u', $value) && ! preg_match('/^[+-]?[0-9]+(?:\.[0-9]+)?$/', $value)) {
                     throw new InvalidArgumentException('Formulas are not supported. Paste values only.');
                 }
                 $values[$headers[$index]] = $value === '' ? null : $value;

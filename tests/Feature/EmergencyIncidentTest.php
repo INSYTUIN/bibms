@@ -102,7 +102,7 @@ class EmergencyIncidentTest extends TestCase
         $staff = User::factory()->make(['role' => 'emergency']);
 
         $this->actingAs($staff)->get(route('emergency.create'))
-            ->assertOk()->assertSee('value="2026-11-13T16:15"', false)->assertSeeText('Asia/Manila');
+            ->assertOk()->assertSee('value="2026-11-13T16:15"', false)->assertDontSeeText('Asia/Manila');
     }
 
     public function test_incidents_can_link_to_households_and_contact_details(): void

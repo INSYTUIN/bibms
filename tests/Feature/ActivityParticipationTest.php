@@ -53,14 +53,15 @@ class ActivityParticipationTest extends TestCase
         $this->assertDatabaseCount('activity_resident', 2);
     }
 
-    public function test_an_existing_activity_without_a_goal_can_still_accept_signups(): void
+    public function test_an_existing_activity_shows_progress_against_the_default_goal_after_joining(): void
     {
         $activity = Activity::factory()->create();
         $this->actingAs(User::factory()->resident()->create());
 
         $this->followingRedirects()->post(route('portal.activities.join', $activity), ['return_to' => 'details'])
-            ->assertOk()->assertSeeText(['1 joined', 'You joined'])
-            ->assertDontSee('class="activity-progress"', false);
+            ->assertOk()->assertSeeText(['1 joined', 'Goal 20 (default)', 'You joined'])
+            ->assertSee('class="activity-progress" value="1"', false)
+            ->assertSee('max="20"', false);
         $this->assertDatabaseCount('activity_resident', 1);
     }
 

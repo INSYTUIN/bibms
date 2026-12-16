@@ -12,7 +12,6 @@ use App\Models\Purok;
 use App\Models\Resident;
 use App\Models\User;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -99,29 +98,18 @@ class ImportRecords
             'households' => $data['purok_id'],
             'residents', 'emergency' => $data['household_id'],
             'health' => $data['resident_id'],
+            'finance' => $data['budget_id'],
             default => null,
         };
     }
 
     public function lockReferences(string $type, array $rows): void
     {
-        if ($type === 'finance') {
-            $expenses = array_filter($rows, fn (array $row): bool => ($row['values']['type'] ?? '') === 'expense');
-            if ($expenses !== []) {
-                Budget::query()->where(function (Builder $query) use ($expenses): void {
-                    foreach ($expenses as $row) {
-                        $query->orWhere(function (Builder $budget) use ($row): void {
-                            $budget->where('name', $row['values']['budget_name'] ?? '')
-                                ->where('fiscal_year', (int) substr($row['values']['transaction_date'] ?? '', 0, 4));
-                        });
-                    }
-                })->orderBy('id')->lockForUpdate()->get();
-            }
-        }
         $parent = match ($type) {
             'households' => Purok::class,
             'residents', 'emergency' => Household::class,
             'health' => Resident::class,
+            'finance' => Budget::class,
             default => null,
         };
         if ($parent !== null) {
@@ -206,7 +194,7 @@ class ImportRecords
         if ($type === 'emergency') {
             $reportedAt = CarbonImmutable::createFromFormat('!Y-m-d\TH:i', $data['reported_at'], 'Asia/Manila')->utc();
             if ($reportedAt->isFuture() || $reportedAt->year < 1900) {
-                throw new InvalidArgumentException('Reported date/time must be between 1900 and now, using Manila time.');
+                throw new InvalidArgumentException('Reported date and time must be between 1900 and now.');
             }
             $data['reported_at'] = $reportedAt->format('Y-m-d H:i:s');
         }

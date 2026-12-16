@@ -7,14 +7,17 @@ const vm = require('node:vm');
 const script = fs.readFileSync(path.join(__dirname, '../../resources/js/evacuation-map.js'), 'utf8')
     .replace(/^import .+;$/gm, '');
 
-function renderMap({ picker = false, centers = [] } = {}) {
+function renderMap({ picker = false, centers = [], trackCenter = null } = {}) {
     const markers = [];
     const latitude = { value: '', addEventListener(_name, handler) { this.change = handler; } };
     const longitude = { value: '', addEventListener(_name, handler) { this.change = handler; } };
     const element = {
         dataset: { pins: JSON.stringify(centers) },
         hasAttribute: attribute => picker && attribute === 'data-map-picker',
-        closest: () => ({ elements: { namedItem: name => ({ latitude, longitude })[name] } }),
+        closest(selector) {
+            if (selector === 'form') return { elements: { namedItem: name => ({ latitude, longitude })[name] } };
+            return trackCenter ? {} : null;
+        },
     };
     const map = {
         setView() { return this; },
@@ -49,7 +52,15 @@ function renderMap({ picker = false, centers = [] } = {}) {
         markerImage: '/assets/marker.png',
         markerRetinaImage: '/assets/marker-2x.png',
         markerShadow: '/assets/marker-shadow.png',
-        document: { querySelectorAll: () => [element], createElement: () => ({}) },
+        addResidentDirections: () => trackCenter,
+        document: {
+            querySelectorAll: () => [element],
+            createElement: () => ({
+                setAttribute() {},
+                append(...children) { this.children = children; },
+                addEventListener(name, handler) { this[name] = handler; },
+            }),
+        },
     });
     return { markers, map, latitude, longitude, point };
 }
@@ -78,4 +89,15 @@ test('saved evacuation centers render labeled image pins', () => {
     assert.equal(markers[0].visible, true);
     assert.equal(markers[0].options.icon.iconRetinaUrl, '/assets/marker-2x.png');
     assert.equal(markers[0].caption.textContent, 'Sample center · Open');
+});
+
+test('a resident can use the pin popup to track the selected center', () => {
+    const centers = [{ name: 'Sample center', latitude: '6.73', longitude: '125.36', open: true }];
+    let selected;
+    const { markers } = renderMap({ centers, trackCenter: (name, point) => { selected = [name, ...point]; } });
+    const track = markers[0].caption.children[2];
+    assert.equal(track.textContent, 'Track');
+    assert.equal(selected, undefined);
+    track.click();
+    assert.deepEqual(selected, ['Sample center', 6.73, 125.36]);
 });

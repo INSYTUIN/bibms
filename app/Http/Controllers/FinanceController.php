@@ -4,13 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Models\Budget;
 use App\Models\FinanceTransaction;
+use App\OperationsStatistics;
 use App\RecordOrder;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class FinanceController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, OperationsStatistics $statistics): View
     {
         $budgetOrder = new RecordOrder([
             'name' => ['Budget name A–Z', ['name' => 'asc', 'id' => 'asc']],
@@ -28,10 +29,7 @@ class FinanceController extends Controller
             'ledger_sort' => ['nullable', $ledgerOrder->rule()],
         ]);
         $year = (int) ($filters['year'] ?? now('Asia/Manila')->year);
-        $allocated = (int) Budget::query()->where('fiscal_year', $year)->sum('allocated_cents');
-        $collections = (int) FinanceTransaction::posted()->forYear($year)->where('type', 'income')->sum('amount_cents');
-        $expenses = (int) FinanceTransaction::postedExpenses()->forYear($year)->sum('amount_cents');
-        $available = $allocated - $expenses;
+        ['allocated' => $allocated, 'collections' => $collections, 'expenses' => $expenses, 'available' => $available] = $statistics->financeTotals($year);
         $budgets = $budgetOrder->apply(Budget::query()->where('fiscal_year', $year)->withExpenseTotals(), $filters['budget_sort'] ?? null)->limit(8)->get();
         $entries = $ledgerOrder->apply(FinanceTransaction::query()->forYear($year)->with('budget'), $filters['ledger_sort'] ?? null)->limit(8)->get();
 

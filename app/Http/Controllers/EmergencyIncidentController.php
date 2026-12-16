@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Messaging;
 use App\Models\EmergencyIncident;
 use App\Models\Household;
+use App\Models\Purok;
 use App\Models\User;
+use App\OperationsStatistics;
 use App\RecordDateRange;
 use App\RecordOrder;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,7 +21,7 @@ use Illuminate\View\View;
 
 class EmergencyIncidentController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, OperationsStatistics $statistics): View
     {
         $order = new RecordOrder([
             'newest' => ['Most recently reported', ['reported_at' => 'desc', 'id' => 'desc']],
@@ -28,6 +30,7 @@ class EmergencyIncidentController extends Controller
         ]);
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:150'],
+            'purok_id' => ['bail', 'nullable', 'integer', 'min:1', 'exists:puroks,id'],
             'status' => ['nullable', Rule::in(array_keys(EmergencyIncident::STATUS_LABELS))],
             'priority' => ['nullable', Rule::in(array_keys(EmergencyIncident::PRIORITY_LABELS))],
             'category' => ['nullable', Rule::in(array_keys(EmergencyIncident::CATEGORY_LABELS))],
@@ -55,14 +58,19 @@ class EmergencyIncidentController extends Controller
                 }
             });
         }
+        if (isset($filters['purok_id'])) {
+            $query->whereHas('household', fn (Builder $household): Builder => $household->where('purok_id', $filters['purok_id']));
+        }
         if (isset($filters['category'])) {
             $query->where('category', $filters['category']);
         }
         RecordDateRange::apply($query, 'reported_at', $filters, utcTimestamp: true);
+        ['purokCounts' => $purokCounts, 'categoryCounts' => $categoryCounts] = $statistics->emergencyBreakdown($query);
+        $puroks = Purok::query()->pluck('name', 'id')->sort(SORT_NATURAL | SORT_FLAG_CASE);
         $incidents = $order->apply($query, $filters['sort'] ?? null)->paginate(10)->withQueryString();
-        $statusCounts = EmergencyIncident::query()->select('status')->selectRaw('COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+        $statusCounts = $statistics->incidentStatusCounts();
 
-        return view('emergency.index', compact('incidents', 'search', 'status', 'priority', 'statusCounts', 'filters', 'order'));
+        return view('emergency.index', compact('incidents', 'search', 'status', 'priority', 'statusCounts', 'purokCounts', 'categoryCounts', 'puroks', 'filters', 'order'));
     }
 
     public function create(): View

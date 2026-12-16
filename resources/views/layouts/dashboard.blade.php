@@ -21,7 +21,7 @@
     <meta name="theme-color" content="#173d35">
     <title>@yield('title', 'Overview') · BIBMS</title>
     @vite(['resources/sass/app.scss', 'resources/js/app.js'])
-    <link rel="stylesheet" href="{{ asset('css/bibms-dashboard.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/bibms-dashboard.css').'?v='.filemtime(public_path('css/bibms-dashboard.css')) }}">
     @can('access-notifications')
         <link rel="stylesheet" href="{{ asset('css/bibms-notifications.css') }}">
         <script src="{{ asset('js/bibms-notifications.js') }}" defer></script>

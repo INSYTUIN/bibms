@@ -275,10 +275,26 @@ class NotificationTest extends TestCase
         $this->artisan('notifications:send-due')->assertSuccessful();
         $this->assertSame(2, $resident->notifications()->count());
         $this->assertDatabaseCount('notifications', 2);
-        $this->assertStringContainsString('Nov 17, 2026 at 9:00 AM (Manila)', $resident->notifications()->first()->data['message']);
+        $this->assertSame('Community meeting starts Nov 17, 2026 at 9:00 AM.', $resident->notifications()->first()->data['message']);
 
         $this->actingAs($resident)->get(route('activities.show', $activity))->assertOk()->assertSeeText('Community meeting');
         $this->assertSame(0, $resident->unreadNotifications()->count());
+    }
+
+    public function test_earlier_activity_reminders_display_without_the_timezone_label(): void
+    {
+        $resident = User::factory()->resident()->create();
+        Activity::factory()->create(['starts_at' => now()->addHours(3)]);
+        app(UserNotifications::class)->activityReminders($resident);
+        $notification = $resident->notifications()->sole();
+        $notification->data = array_replace($notification->data, ['message' => 'Community meeting starts at 9:00 AM (Manila).']);
+        $notification->save();
+        $this->actingAs($resident);
+
+        $this->getJson(route('notifications.feed'))->assertOk()
+            ->assertJsonPath('items.0.message', 'Community meeting starts at 9:00 AM.');
+        $this->get(route('notifications.index'))->assertOk()
+            ->assertSeeText('Community meeting starts at 9:00 AM.')->assertDontSeeText('(Manila)');
     }
 
     public function test_reminders_work_on_visit_even_when_no_scheduler_is_running(): void

@@ -18,8 +18,8 @@
             <p class="dash-record-prose">{{ $incident->description }}</p>
             <dl class="dash-profile-details">
                 <div><dt>Priority</dt><dd><span class="dash-status dash-priority-{{ $incident->priority }}">{{ $incident::PRIORITY_LABELS[$incident->priority] }}</span></dd></div>
-                <div><dt>Reported (Manila)</dt><dd>{{ $incident->reported_at->timezone('Asia/Manila')->format('F j, Y · g:i A') }}</dd></div>
-                @if ($incident->resolved_at)<div><dt>Resolved (Manila)</dt><dd>{{ $incident->resolved_at->timezone('Asia/Manila')->format('F j, Y · g:i A') }}</dd></div>@endif
+                <div><dt>Reported at</dt><dd>{{ $incident->reported_at->timezone('Asia/Manila')->format('F j, Y · g:i A') }}</dd></div>
+                @if ($incident->resolved_at)<div><dt>Resolved at</dt><dd>{{ $incident->resolved_at->timezone('Asia/Manila')->format('F j, Y · g:i A') }}</dd></div>@endif
                 <div><dt>Affected household</dt><dd>
                     @if ($incident->household)
                         <a class="dash-record-link" href="{{ route('residents.index', ['household_id' => $incident->household_id]) }}">{{ $incident->household->number_label }} · {{ $incident->household->purok->name }}</a>
@@ -57,7 +57,7 @@
         </section>
     </div>
     <section class="dash-panel mt-4" aria-labelledby="response-history-title">
-        <div class="dash-panel-heading"><div><h2 id="response-history-title">Response history</h2><p>Most recent updates first. Times are in Manila.</p></div></div>
+        <div class="dash-panel-heading"><div><h2 id="response-history-title">Response history</h2><p>Most recent updates first.</p></div></div>
         <ol class="dash-response-history">
             @forelse ($updates as $update)
                 <li>
